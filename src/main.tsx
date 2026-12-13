@@ -23,6 +23,8 @@ import { readLedger } from './storage.ts'
 import { TransactionEditor, TransactionList } from './Transactions.tsx'
 import type { RunChange } from './Transactions.tsx'
 import { errorMessage } from './ui.tsx'
+import { hostedLedger, SignInRequiredError } from './sync.ts'
+import { LedgerLanding, privateLedgerUrl, VaultGate } from './VaultGate.tsx'
 import './styles.css'
 
 const pages = [
@@ -39,7 +41,7 @@ function pageFromHash(): Page {
   return pages.find(({ id }) => `#${id}` === window.location.hash)?.id ?? 'overview'
 }
 
-function App() {
+function App({ lock }: { lock?: () => void }) {
   const [ledger, setLedger] = useState<Ledger | null>(null)
   const [page, setPage] = useState(pageFromHash)
   const [filters, setFilters] = useState<TransactionFilters>(emptyFilters)
@@ -56,9 +58,13 @@ function App() {
       setLedger((previous) => (previous && previous.revision > next.revision ? previous : next))
       setLoadError('')
     } catch (error) {
+      if (lock && error instanceof SignInRequiredError) {
+        lock()
+        return
+      }
       setLoadError(errorMessage(error))
     }
-  }, [])
+  }, [lock])
 
   useEffect(() => {
     const read = () => {
@@ -70,14 +76,22 @@ function App() {
     }
     read()
     window.addEventListener('focus', read)
+    window.addEventListener('online', read)
     window.addEventListener('hashchange', onHash)
+    const poll = hostedLedger
+      ? window.setInterval(() => {
+          if (!document.hidden) read()
+        }, 8000)
+      : undefined
     const changes =
       typeof BroadcastChannel === 'function' ? new BroadcastChannel('personal-ledger-changes') : null
     if (changes) changes.onmessage = read
     channel.current = changes
     return () => {
       window.removeEventListener('focus', read)
+      window.removeEventListener('online', read)
       window.removeEventListener('hashchange', onHash)
+      window.clearInterval(poll)
       changes?.close()
       channel.current = null
     }
@@ -152,8 +166,14 @@ function App() {
         <div className="sidebar-footer">
           <LockKeyhole size={17} />
           <div>
-            <strong>Local storage</strong>
-            <span>Data stays in this browser</span>
+            <strong>{hostedLedger ? 'Private server sync' : 'Local storage'}</strong>
+            {hostedLedger ? (
+              <button type="button" className="text-button" onClick={lock}>
+                Lock ledger
+              </button>
+            ) : (
+              <span>Data stays in this browser</span>
+            )}
           </div>
         </div>
       </aside>
@@ -183,6 +203,19 @@ function App() {
           )}
         </header>
         <main className="main-content" id="main-content" tabIndex={-1}>
+          {!hostedLedger && (
+            <div className="sync-banner">
+              <span>This copy saves to this browser.</span>
+              <a className="text-button" href={privateLedgerUrl}>
+                Open private synced Ledger
+              </a>
+            </div>
+          )}
+          {hostedLedger && (
+            <button className="text-button mobile-lock" type="button" onClick={lock}>
+              Lock ledger
+            </button>
+          )}
           {notice && (
             <div className="status-banner" role="status">
               <CircleCheck size={17} />
@@ -255,8 +288,17 @@ function App() {
   )
 }
 
+const openBrowserLedger =
+  import.meta.env.DEV || new URLSearchParams(window.location.search).get('local') === '1'
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {hostedLedger ? (
+      <VaultGate renderLedger={(lock) => <App lock={lock} />} />
+    ) : openBrowserLedger ? (
+      <App />
+    ) : (
+      <LedgerLanding />
+    )}
   </StrictMode>,
 )

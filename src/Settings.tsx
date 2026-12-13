@@ -13,6 +13,8 @@ import {
 } from './storage.ts'
 import type { RunChange } from './Transactions.tsx'
 import { CurrencySelect, errorMessage, locale, Modal } from './ui.tsx'
+import { readLocalLedger } from './local-store.ts'
+import { hostedLedger } from './sync.ts'
 
 export function Categories({ ledger, run }: { ledger: Ledger; run: RunChange }) {
   const [editing, setEditing] = useState<{ category?: Category; revision: number } | null>(null)
@@ -204,6 +206,32 @@ export function LedgerSetup({
     }
   }
 
+  async function importOlderLedger() {
+    setBusy(true)
+    setError('')
+    try {
+      const prior = await readLocalLedger()
+      if (!prior.currency)
+        throw new Error(
+          'This browser has no older ledger at this address. Choose Restore a backup to import from another address.',
+        )
+      const backup: Backup = {
+        ...prior,
+        currency: prior.currency,
+        version: 2,
+        exportedAt: new Date().toISOString(),
+      }
+      await run(
+        () => restoreBackup(backup, revision),
+        'Your older ledger was copied to the private server.',
+      )
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <>
       <div className="page-title">
@@ -239,13 +267,24 @@ export function LedgerSetup({
             <Upload size={16} />
             Restore a backup
           </button>
+          {hostedLedger && (
+            <button
+              type="button"
+              className="text-button"
+              disabled={busy}
+              onClick={() => void importOlderLedger()}
+            >
+              Copy the older ledger on this browser
+            </button>
+          )}
         </div>
         <div className="setup-aside">
           <LockKeyhole size={25} />
-          <h2>Stored in this browser</h2>
+          <h2>{hostedLedger ? 'Encrypted server storage' : 'Stored in this browser'}</h2>
           <p>
-            Download a backup to move your ledger to another device or recover it if browser data is
-            cleared.
+            {hostedLedger
+              ? 'Open this address on another computer, sign in, and unlock the same ledger with your passphrase.'
+              : 'Download a backup to move your ledger to another device or recover it if browser data is cleared.'}
           </p>
         </div>
       </section>
@@ -383,35 +422,37 @@ export function Settings({ ledger, run }: { ledger: Ledger; run: RunChange }) {
             </label>
           </div>
         </section>
-        <section className="surface settings-card">
-          <div className="section-heading">
-            <div>
-              <h2>Browser storage</h2>
-              <p>
-                Keep a backup in a protected location in case you clear site data or change browsers.
-              </p>
+        {!hostedLedger && (
+          <section className="surface settings-card">
+            <div className="section-heading">
+              <div>
+                <h2>Browser storage</h2>
+                <p>
+                  Keep a backup in a protected location in case you clear site data or change browsers.
+                </p>
+              </div>
             </div>
-          </div>
-          <button
-            type="button"
-            className="button"
-            disabled={busy || !navigator.storage?.persist}
-            onClick={() =>
-              void attempt(async () => {
-                const granted =
-                  (await navigator.storage.persisted()) || (await navigator.storage.persist())
-                setMessage(
-                  granted
-                    ? 'This browser granted persistent storage.'
-                    : 'This browser did not grant persistent storage. Keep regular backups.',
-                )
-              })
-            }
-          >
-            <HardDrive size={17} />
-            Request persistent storage
-          </button>
-        </section>
+            <button
+              type="button"
+              className="button"
+              disabled={busy || !navigator.storage?.persist}
+              onClick={() =>
+                void attempt(async () => {
+                  const granted =
+                    (await navigator.storage.persisted()) || (await navigator.storage.persist())
+                  setMessage(
+                    granted
+                      ? 'This browser granted persistent storage.'
+                      : 'This browser did not grant persistent storage. Keep regular backups.',
+                  )
+                })
+              }
+            >
+              <HardDrive size={17} />
+              Request persistent storage
+            </button>
+          </section>
+        )}
         {ledger.currency && (
           <section className="surface settings-card">
             <div className="section-heading">

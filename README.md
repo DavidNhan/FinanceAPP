@@ -1,6 +1,6 @@
 # Ledger
 
-Ledger is a personal budget planner with monthly and yearly reports. It keeps income, expenses, planned items, and spending limits in your browser using IndexedDB. Each ledger uses one currency.
+Ledger is a personal budget planner with monthly and yearly reports. Each ledger uses one currency. The private hosted edition syncs, and the GitHub Pages edition keeps a local ledger using IndexedDB.
 
 ## Plan a budget
 
@@ -9,6 +9,14 @@ Ledger is a personal budget planner with monthly and yearly reports. It keeps in
 - Use **Record all due** when the listed money has moved. Review **Possible match** items and link an existing transaction to keep the ledger accurate. Use **Skip** for an occurrence that won’t happen that month. A future plan contributes to the budget and becomes an actual transaction when recorded.
 - Use **Set spending limit** for a category. Set a monthly baseline or override it for one month. Scheduled bills count toward the category limit. If they exceed it, the budget uses the full scheduled amount and flags the limit.
 - Switch **Month** and **Year** to review planned income, planned spending, actual cash flow, and remaining category budgets. The annual plan adds the 12 months, including one-time and yearly items.
+
+## Use the private synced ledger
+
+Open [the private Ledger site](https://ledger-finance-preview.wiseagate10.chatgpt.site/) and sign in with your ChatGPT account. Set a separate ledger passphrase. The browser encrypts the ledger before sending it to the private server and keeps the passphrase and key in memory while unlocked. Use the same account and passphrase on each device. Keep the passphrase somewhere safe because it cannot be recovered.
+
+Each save waits for confirmation from the server. Other open, unlocked copies check for updates periodically and when you return to the tab. If two devices edit the same revision, the first confirmed save wins and the other device refreshes before accepting a retry. A connection is required to save.
+
+To move entries from GitHub Pages, choose **Open browser ledger to export** in the browser where you originally entered them, then select **Download backup** in Settings. Unlock the private site, choose the backup in **Settings**, and select **Restore ledger**. The restore replaces the private ledger with that snapshot. The private site can also copy an older ledger stored in the same browser at that private address during setup.
 
 The currency list and decimal precision come from a bundled ISO 4217 snapshot so that a backup has the same meaning across browsers. [SIX currency data](https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html)
 
@@ -31,6 +39,8 @@ npx playwright install chromium
 npm run test:browser
 ```
 
+Build and exercise the private server edition locally with `npm run build:sync` and `npm run test:sync-browser`. The server build at `dist-sync/server/index.js` includes the compiled frontend and the authenticated sync endpoint. For Sites deployment, place this file in the selected Site checkout at `dist/server/index.js`, copy `drizzle/` for the D1 migrations, and set the hosting manifest’s `d1` binding to `DB`. The Site uses the platform sign-in gate and checks the signed-in owner for every ledger API request. [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
+
 The browser check runs the built app beneath a Pages-style subpath. Set `FINANCE_BROWSER_PATH` to an existing compatible browser executable, or set `FINANCE_BROWSER` to `firefox` or `webkit` after installing that engine with Playwright. For a local preview of the production build, run `npm run preview`. Use the same localhost address and port to keep using the same browser ledger.
 
 ## Publish on GitHub Pages
@@ -39,6 +49,6 @@ On the target repository, open **Settings → Pages → Build and deployment** a
 
 ## Back up and restore
 
-Use **Settings → Download backup** to save a complete JSON copy, including plans and limits. The file contains your transaction details in plain text. Store it in a protected location. To move to another browser or recover the ledger, choose the file in **Settings**, review the preview, and select **Restore ledger**. Restoring replaces the ledger in the current browser. Backups from the original tracker still restore, and historical adjustments retain their effect on totals.
+Use **Settings → Download backup** to save a complete JSON copy, including plans and limits. The file contains your transaction details in plain text. Store it in a protected location. Choose the file in **Settings**, review the preview, and select **Restore ledger** to replace the current ledger. Backups from the original tracker still restore, and historical adjustments retain their effect on totals.
 
 [Project plan](FINANCE_APP_PLAN.md)

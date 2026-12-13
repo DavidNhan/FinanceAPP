@@ -15,6 +15,7 @@ const server = await preview({
   preview: { host: '127.0.0.1', port, strictPort: true },
 })
 const url = `http://127.0.0.1:${port}/FinanceAPP/`
+const localUrl = `${url}?local=1`
 const errors = []
 const unexpectedRequests = []
 let browser
@@ -23,13 +24,13 @@ async function setup(context) {
   const page = await context.newPage()
   page.setDefaultTimeout(7_000)
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(url)
+  await page.goto(localUrl)
   await page.getByRole('heading', { level: 1 }).waitFor()
   page.on('request', (request) => {
     const requested = new URL(request.url())
     if (requested.protocol !== 'http:' && requested.protocol !== 'https:') return
     const isAppAsset =
-      requested.href === url || (requested.href.startsWith(`${url}assets/`) && !requested.search)
+      requested.href === localUrl || (requested.href.startsWith(`${url}assets/`) && !requested.search)
     if (request.method() !== 'GET' || !isAppAsset) unexpectedRequests.push(request.url())
   })
   return page
@@ -107,6 +108,14 @@ try {
     executablePath: process.env.FINANCE_BROWSER_PATH || undefined,
   })
   const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 1000 } })
+  const landing = await context.newPage()
+  await landing.goto(url)
+  await landing.getByRole('link', { name: 'Open private synced Ledger' }).waitFor()
+  assert.match(
+    await landing.getByRole('link', { name: 'Open browser ledger to export' }).getAttribute('href'),
+    /local=1/,
+  )
+  await landing.close()
   const page = await setup(context)
   const skipLink = page.getByRole('link', { name: 'Skip to content' })
   await skipLink.focus()
@@ -361,7 +370,7 @@ try {
         request.onerror = () => reject(request.error)
       }),
   )
-  await legacy.goto(url)
+  await legacy.goto(localUrl)
   await goTo(legacy, 'Transactions')
   await legacy.getByRole('button', { name: 'Past adjustment' }).waitFor()
   await legacy.getByRole('button', { name: 'Add expense' }).click()

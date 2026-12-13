@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [
     {
@@ -12,8 +12,7 @@ export default defineConfig({
             tag: 'meta',
             attrs: {
               'http-equiv': 'Content-Security-Policy',
-              content:
-                "default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+              content: `default-src 'self'; connect-src ${mode === 'synced' ? "'self'" : "'none'"}; object-src 'none'; base-uri 'none'; form-action 'none'`,
             },
             injectTo: 'head-prepend',
           },
@@ -21,4 +20,4 @@ export default defineConfig({
       },
     },
   ],
-})
+}))
