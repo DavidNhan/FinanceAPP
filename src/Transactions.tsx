@@ -1,7 +1,13 @@
 import { useState } from 'react'
-import { Plus, ReceiptText, Search, Trash2 } from 'lucide-react'
-import { amountForInput, categoryKind, kindNames, parseAmountToMinor } from './ledger.ts'
-import type { Entry, Kind, Ledger } from './ledger.ts'
+import { ReceiptText, Search, Trash2 } from 'lucide-react'
+import {
+  amountForInput,
+  categoryKind,
+  kindNames,
+  parseAmountToMinor,
+  transactionKinds,
+} from './ledger.ts'
+import type { Entry, Kind, Ledger, TransactionKind } from './ledger.ts'
 import { deleteEntry, saveEntry } from './storage.ts'
 import { emptyFilters } from './Dashboard.tsx'
 import type { TransactionFilters } from './Dashboard.tsx'
@@ -13,13 +19,11 @@ export function TransactionList({
   ledger,
   filters,
   changeFilters,
-  add,
   edit,
 }: {
   ledger: Ledger & { currency: string }
   filters: TransactionFilters
   changeFilters: (filters: TransactionFilters) => void
-  add: () => void
   edit: (entry: Entry) => void
 }) {
   const [page, setPage] = useState(0)
@@ -72,7 +76,7 @@ export function TransactionList({
             Type
             <select value={filters.kind} onChange={(event) => update('kind', event.target.value)}>
               <option value="">All types</option>
-              {Object.entries(kindNames).map(([kind, label]) => (
+              {Object.entries(transactionKinds).map(([kind, label]) => (
                 <option key={kind} value={kind}>
                   {label}
                 </option>
@@ -145,14 +149,7 @@ export function TransactionList({
               <ReceiptText size={23} />
             </span>
             <strong>{ledger.entries.length ? 'No matching transactions' : 'No transactions yet'}</strong>
-            {ledger.entries.length ? (
-              <p>Change the filters to find other entries.</p>
-            ) : (
-              <button className="button" onClick={add}>
-                <Plus size={16} />
-                Add a transaction
-              </button>
-            )}
+            {ledger.entries.length > 0 && <p>Change the filters to find other entries.</p>}
           </div>
         )}
         {matching.length > pageSize && (
@@ -187,19 +184,22 @@ export function TransactionList({
 export function TransactionEditor({
   ledger,
   existing,
+  type,
   initialDate,
   close,
   run,
 }: {
   ledger: Ledger & { currency: string }
   existing: Entry | null
+  type: TransactionKind
   initialDate: string
   close: () => void
   run: RunChange
 }) {
   const [revision, setRevision] = useState(ledger.revision)
   const [openingCurrency] = useState(ledger.currency)
-  const [kind, setKind] = useState<Kind>(existing?.kind ?? 'expense')
+  const [kind, setKind] = useState<Kind>(existing?.kind ?? type)
+  const [repeatMonthly, setRepeatMonthly] = useState(false)
   const [date, setDate] = useState(existing?.date ?? initialDate)
   const [amount, setAmount] = useState(
     existing ? amountForInput(existing.amountMinor, ledger.currency, locale) : '',
@@ -235,7 +235,7 @@ export function TransactionEditor({
 
   return (
     <Modal
-      title={existing ? 'Edit transaction' : 'Add transaction'}
+      title={existing ? 'Edit transaction' : `Add ${transactionKinds[type].toLowerCase()}`}
       close={() => {
         if (!busy) close()
       }}
@@ -264,28 +264,34 @@ export function TransactionEditor({
                   note: note.trim(),
                 },
                 revision,
-                existing?.id,
+                { id: existing?.id, repeatMonthly },
               ),
-            existing ? 'Transaction updated.' : 'Transaction added.',
+            existing
+              ? 'Transaction updated.'
+              : repeatMonthly
+                ? 'Transaction added and monthly plan created.'
+                : 'Transaction added.',
           )
         }}
       >
-        <label>
-          Type
-          <select
-            value={kind}
-            onChange={(event) => {
-              setKind(event.target.value as Kind)
-              setConfirmDelete(false)
-            }}
-          >
-            {Object.entries(kindNames).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        {existing &&
+          (existing.occurrenceKey || existing.kind === 'refund' ? (
+            <p className="inline-note">
+              {kindNames[kind]}
+              {existing.occurrenceKey && ' · Linked to a planned item'}
+            </p>
+          ) : (
+            <label>
+              Type
+              <select value={kind} onChange={(event) => setKind(event.target.value as TransactionKind)}>
+                {Object.entries(transactionKinds).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
         <div className="form-grid">
           <label>
             Date
@@ -356,6 +362,18 @@ export function TransactionEditor({
             onChange={(event) => setNote(event.target.value)}
           />
         </label>
+        {!existing && (
+          <label className="check-field">
+            <input
+              type="checkbox"
+              checked={repeatMonthly}
+              onChange={(event) => setRepeatMonthly(event.target.checked)}
+            />
+            <span>
+              Repeat monthly<small>Record this transaction and add it to future budgets.</small>
+            </span>
+          </label>
+        )}
         {error && (
           <p className="field-error" role="alert">
             {error}

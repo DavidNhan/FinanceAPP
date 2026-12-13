@@ -55,20 +55,50 @@ async function chooseMonth(page, month, year) {
 
 async function draft(
   page,
-  { type = 'expense', date = '2026-12-31', amount, category = 'Groceries', description },
+  {
+    type = 'expense',
+    date = '2026-12-31',
+    amount,
+    category = 'Groceries',
+    description,
+    monthly = false,
+  },
 ) {
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click()
+  await page.getByRole('button', { name: `Add ${type}`, exact: true }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('combobox', { name: 'Type', exact: true }).selectOption(type)
   await dialog.getByLabel('Date', { exact: true }).fill(date)
   await dialog.getByLabel('Amount').fill(amount)
   await dialog.getByRole('combobox', { name: 'Category', exact: true }).selectOption({ label: category })
   await dialog.getByLabel('Description').fill(description)
+  if (monthly) await dialog.getByRole('checkbox', { name: /repeat monthly/i }).check()
   return dialog
 }
 
 async function save(dialog) {
   await dialog.getByRole('button', { name: 'Save transaction' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+}
+
+async function planItem(page, kind, name, amount, category, date, frequency = 'monthly') {
+  await page.getByRole('button', { name: `Plan ${kind}` }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name', { exact: true }).fill(name)
+  await dialog.getByLabel('Amount').fill(amount)
+  await dialog.getByRole('combobox', { name: 'Category', exact: true }).selectOption({ label: category })
+  await dialog.getByLabel('First date').fill(date)
+  await dialog.getByRole('combobox', { name: 'Repeat', exact: true }).selectOption(frequency)
+  await dialog.getByRole('button', { name: 'Save planned item' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+}
+
+async function setLimit(page, category, month, amount, scope) {
+  await page.getByRole('button', { name: 'Set spending limit', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Category', exact: true }).selectOption({ label: category })
+  await dialog.getByLabel('Budget month').fill(month)
+  await dialog.getByRole('combobox', { name: 'Applies to', exact: true }).selectOption(scope)
+  await dialog.getByLabel('Limit (CHF)').fill(amount)
+  await dialog.getByRole('button', { name: 'Save limit' }).click()
   await dialog.waitFor({ state: 'hidden' })
 }
 
@@ -85,7 +115,7 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'main-content')
   await page.getByLabel('Ledger currency').selectOption('CHF')
   await page.getByRole('button', { name: 'Create ledger' }).click()
-  await page.getByRole('heading', { name: 'Overview' }).waitFor()
+  await page.getByRole('heading', { name: 'Budget', exact: true }).waitFor()
 
   await save(
     await draft(page, {
@@ -94,21 +124,23 @@ try {
       amount: '4000.00',
       category: 'Salary',
       description: 'December salary',
+      monthly: true,
     }),
   )
   await save(await draft(page, { amount: '1250.75', description: 'December groceries' }))
   await save(
     await draft(page, {
-      type: 'refund',
+      type: 'income',
       date: '2027-01-01',
       amount: '25.75',
-      description: 'January refund',
+      category: 'Other income',
+      description: 'January bonus',
     }),
   )
   await chooseMonth(page, 12, 2026)
-  assert.match(await page.locator('.balance strong').innerText(), /2,749\.25/)
+  assert.match(await page.locator('.balance p').innerText(), /2,749\.25/)
   await page.getByRole('button', { name: 'Year', exact: true }).click()
-  assert.match(await page.locator('.balance strong').innerText(), /2,749\.25/)
+  assert.match(await page.locator('.balance p').innerText(), /2,749\.25/)
   assert.equal(await page.locator('.chart-data tbody tr').count(), 12)
   await page.getByRole('button', { name: 'December', exact: true }).click()
   await page.getByRole('heading', { name: 'Transactions' }).waitFor()
@@ -125,9 +157,9 @@ try {
   await save(edit)
   await page.getByText('No matching transactions').waitFor()
   await page.reload()
-  await goTo(page, 'Overview')
+  await goTo(page, 'Budget')
   await chooseMonth(page, 1, 2027)
-  assert.match(await page.locator('.balance strong').innerText(), /-CHF\s1,225\.00/)
+  assert.match(await page.locator('.balance p').innerText(), /-CHF\s1,225\.00/)
 
   const sibling = await setup(context)
   const pending = await draft(sibling, { amount: '11', description: 'Draft in another tab' })
@@ -152,17 +184,16 @@ try {
     await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } }),
   )
   await recovered.getByRole('button', { name: 'Restore a backup' }).click()
-  await recovered
-    .getByLabel('Choose backup file')
-    .setInputFiles({
-      name: 'invalid.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from('{"version":99}'),
-    })
+  await recovered.getByLabel('Choose backup file').setInputFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"version":99}'),
+  })
   await recovered.getByText(/backup format is unsupported/).waitFor()
   for (let repeat = 0; repeat < 2; repeat++) {
     await recovered.getByLabel('Choose backup file').setInputFiles(backup)
     const restore = recovered.getByRole('dialog', { name: 'Restore a backup' })
+    await restore.getByText('Planned items', { exact: true }).waitFor()
     await restore.getByRole('button', { name: 'Restore ledger' }).click()
     await restore.waitFor({ state: 'hidden' })
     await recovered.getByRole('status').getByText('Backup restored.').waitFor()
@@ -214,7 +245,7 @@ try {
   assert.equal(await recovered.locator('tbody tr').count(), 4)
   await recovered.getByRole('button', { name: 'Saved after preview' }).waitFor()
 
-  await recovered.getByRole('button', { name: 'January refund' }).click()
+  await recovered.getByRole('button', { name: 'January bonus' }).click()
   const deleteDialog = recovered.getByRole('dialog')
   await deleteDialog.getByRole('button', { name: 'Delete', exact: true }).click()
   await deleteDialog.getByRole('button', { name: 'Confirm deletion' }).click()
@@ -223,13 +254,130 @@ try {
   await goTo(recovered, 'Settings')
   await recovered.getByRole('button', { name: 'Reset ledger' }).click()
   await recovered.getByRole('dialog').getByRole('button', { name: 'Delete all data' }).click()
-  await nav(recovered, 'Overview').click()
+  await nav(recovered, 'Budget').click()
   await recovered.getByRole('heading', { name: 'Set up your ledger' }).waitFor()
+
+  const planning = await setup(
+    await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } }),
+  )
+  await planning.getByLabel('Ledger currency').selectOption('CHF')
+  await planning.getByRole('button', { name: 'Create ledger' }).click()
+  await goTo(planning, 'Planned items')
+  await chooseMonth(planning, 1, 2025)
+  await planItem(planning, 'income', 'Monthly pay', '3000', 'Salary', '2025-01-28')
+  await planItem(planning, 'expense', 'Rent', '1000', 'Housing', '2025-01-31')
+  await planItem(planning, 'expense', 'Yearly insurance', '600', 'Bills', '2025-02-15', 'yearly')
+  await planning.getByRole('button', { name: /Record all due.*2/ }).click()
+  await planning.getByText('2 transactions recorded.', { exact: true }).waitFor()
+  assert.equal(await planning.getByRole('button', { name: /Record all due/ }).count(), 0)
+  await planning.reload()
+  await chooseMonth(planning, 1, 2025)
+  assert.equal(await planning.getByText('Recorded', { exact: true }).count(), 2)
+  await goTo(planning, 'Budget')
+  await setLimit(planning, 'Housing', '2025-01', '1000', 'monthly')
+  await setLimit(planning, 'Groceries', '2025-01', '300', 'monthly')
+  await setLimit(planning, 'Groceries', '2025-02', '450', 'one-month')
+  assert.match(await planning.locator('.balance strong').innerText(), /1,700\.00/)
+  await planning.getByRole('button', { name: 'Year', exact: true }).click()
+  await planning.getByRole('heading', { name: 'Year at a glance' }).waitFor()
+  assert.match(await planning.locator('.balance strong').innerText(), /19,650\.00/)
+  await chooseMonth(planning, 2, 2025)
+  await save(
+    await draft(planning, {
+      date: '2025-02-27',
+      amount: '1000',
+      category: 'Housing',
+      description: 'Rent from statement',
+    }),
+  )
+  await save(
+    await draft(planning, { date: '2025-02-26', amount: '460', description: 'February groceries' }),
+  )
+  await planning.getByText('Over limit', { exact: true }).waitFor()
+  await goTo(planning, 'Planned items')
+  const rent = planning
+    .getByRole('region', { name: 'Scheduled for this month' })
+    .getByRole('row', { name: /Rent/ })
+  await rent.getByText('Possible match').waitFor()
+  assert.match(await rent.innerText(), /Feb 28, 2025/)
+  await rent.getByRole('button', { name: 'Match existing' }).click()
+  await planning.getByRole('dialog').getByRole('button', { name: 'Link transaction' }).click()
+  await rent.getByText('Recorded').waitFor()
+  await planning.getByRole('button', { name: 'Skip Yearly insurance' }).click()
+  await planning.getByRole('button', { name: 'Undo skip for Yearly insurance' }).waitFor()
+  await goTo(planning, 'Budget')
+  assert.match(await planning.locator('.balance strong').innerText(), /1,550\.00/)
+  await goTo(planning, 'Planned items')
+  await planning.getByRole('button', { name: 'Undo skip for Yearly insurance' }).click()
+  await planning.getByRole('button', { name: /Record all due.*2/ }).click()
+  await planning.getByText('2 transactions recorded.', { exact: true }).waitFor()
+  await goTo(planning, 'Transactions')
+  assert.equal(await planning.locator('tbody tr').count(), 6)
+  await planning.setViewportSize({ width: 390, height: 844 })
+  await goTo(planning, 'Budget')
+  assert.equal(
+    await planning.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    true,
+  )
+  await goTo(planning, 'Planned items')
+  assert.equal(
+    await planning.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    true,
+  )
+
+  const legacy = await browser.newPage()
+  await legacy.route(`${url}legacy-init`, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Legacy fixture</title>' }),
+  )
+  await legacy.goto(`${url}legacy-init`)
+  await legacy.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('personal-ledger:/FinanceAPP', 1)
+        request.onupgradeneeded = () => {
+          const db = request.result
+          const meta = db.createObjectStore('meta', { keyPath: 'id' })
+          const categories = db.createObjectStore('categories', { keyPath: 'id' })
+          const entries = db.createObjectStore('entries', { keyPath: 'id' })
+          entries.createIndex('date', 'date')
+          meta.add({ id: 'ledger', currency: 'CHF', revision: 8 })
+          categories.add({ id: 'legacy-housing', name: 'Housing', kind: 'spending', archived: false })
+          entries.add({
+            id: 'legacy-adjustment',
+            kind: 'refund',
+            amountMinor: 2500,
+            date: '2025-01-04',
+            categoryId: 'legacy-housing',
+            description: 'Past adjustment',
+            note: '',
+            createdAt: '2025-01-04T00:00:00.000Z',
+            updatedAt: '2025-01-04T00:00:00.000Z',
+          })
+        }
+        request.onsuccess = () => {
+          request.result.close()
+          resolve()
+        }
+        request.onerror = () => reject(request.error)
+      }),
+  )
+  await legacy.goto(url)
+  await goTo(legacy, 'Transactions')
+  await legacy.getByRole('button', { name: 'Past adjustment' }).waitFor()
+  await legacy.getByRole('button', { name: 'Add expense' }).click()
+  assert.equal(
+    await legacy
+      .getByRole('dialog')
+      .getByRole('option', { name: /refund/i })
+      .count(),
+    0,
+  )
+  await legacy.close()
 
   assert.deepEqual(errors, [])
   assert.deepEqual(unexpectedRequests, [])
   console.log(
-    'Browser checks passed for reports, editing, persistence, stale drafts, backup recovery, reset, and mobile layout.',
+    'Browser checks passed for budget limits, annual forecasts, recurring items, matching, skips, backups, migration, and mobile layout.',
   )
 } finally {
   await browser?.close()

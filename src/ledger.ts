@@ -1,6 +1,8 @@
-import { currencies, currencyPrecision } from './currency.ts'
+import { currencyPrecision } from './currency.ts'
+import type { Limit, Schedule } from './planning.ts'
 
-export type Kind = 'income' | 'expense' | 'refund'
+export type TransactionKind = 'income' | 'expense'
+export type Kind = TransactionKind | 'refund'
 export type CategoryKind = 'income' | 'spending'
 
 export interface Category {
@@ -23,21 +25,26 @@ export interface Entry extends EntryInput {
   id: string
   createdAt: string
   updatedAt: string
+  occurrenceKey?: string
 }
 
 export interface Ledger {
   currency: string | null
   categories: Category[]
   entries: Entry[]
+  schedules: Schedule[]
+  limits: Limit[]
   revision: number
 }
 
 export interface Backup {
-  version: 1
+  version: 2
   exportedAt: string
   currency: string
   categories: Category[]
   entries: Entry[]
+  schedules: Schedule[]
+  limits: Limit[]
 }
 
 export interface Period {
@@ -45,7 +52,8 @@ export interface Period {
   month: number | null
 }
 
-export const kindNames: Record<Kind, string> = { income: 'Income', expense: 'Expense', refund: 'Refund' }
+export const transactionKinds = { income: 'Income', expense: 'Expense' } as const
+export const kindNames: Record<Kind, string> = { ...transactionKinds, refund: 'Adjustment' }
 export const maxEntries = 20_000
 export const maxCategories = 500
 export const maxBackupBytes = 128 * 1024 * 1024
@@ -118,7 +126,12 @@ function decimalSeparator(locale: string): string {
   )
 }
 
-export function parseAmountToMinor(input: string, currency: string, locale: string): number {
+export function parseAmountToMinor(
+  input: string,
+  currency: string,
+  locale: string,
+  allowZero = false,
+): number {
   const digits = new Intl.NumberFormat(locale, { useGrouping: false })
   let normalized = input.trim()
   for (let digit = 0; digit < 10; digit++)
@@ -137,8 +150,12 @@ export function parseAmountToMinor(input: string, currency: string, locale: stri
     )
   }
   const minor = Number(major + (fraction ?? '').padEnd(precision, '0'))
-  if (!Number.isSafeInteger(minor) || minor <= 0)
-    throw new Error('Enter a positive amount within the supported range.')
+  if (!Number.isSafeInteger(minor) || (!allowZero && minor === 0))
+    throw new Error(
+      allowZero
+        ? 'Enter an amount within the supported range.'
+        : 'Enter a positive amount within the supported range.',
+    )
   return minor
 }
 
@@ -254,91 +271,4 @@ export function yearBreakdown(entries: Entry[], year: number) {
     if (entry.date >= start && entry.date < end) groups[Number(entry.date.slice(5, 7)) - 1].push(entry)
   }
   return groups.map(summarize)
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isId(value: unknown): value is string {
-  return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
-}
-
-function isTimestamp(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value))
-    return false
-  const timestamp = new Date(value)
-  return !Number.isNaN(timestamp.valueOf()) && timestamp.toISOString() === value
-}
-
-export function parseBackup(text: string): Backup {
-  let data: unknown
-  try {
-    data = JSON.parse(text)
-  } catch {
-    throw new Error('Choose a valid Ledger JSON backup.')
-  }
-  if (!isRecord(data) || data.version !== 1 || !isTimestamp(data.exportedAt))
-    throw new Error('This backup format is unsupported.')
-  if (typeof data.currency !== 'string' || !currencies.includes(data.currency))
-    throw new Error('This backup uses an unsupported currency.')
-  if (
-    !Array.isArray(data.categories) ||
-    data.categories.length > maxCategories ||
-    !Array.isArray(data.entries) ||
-    data.entries.length > maxEntries
-  ) {
-    throw new Error('This backup has an invalid number of categories or transactions.')
-  }
-  const categories: Category[] = []
-  const categoryIds = new Set<string>()
-  for (const item of data.categories as unknown[]) {
-    if (
-      !isRecord(item) ||
-      !isId(item.id) ||
-      categoryIds.has(item.id) ||
-      typeof item.name !== 'string' ||
-      typeof item.archived !== 'boolean' ||
-      (item.kind !== 'income' && item.kind !== 'spending')
-    ) {
-      throw new Error('This backup contains an invalid or duplicate category.')
-    }
-    const name = validateCategory(item.name, item.kind, categories)
-    categoryIds.add(item.id)
-    categories.push({ id: item.id, name, kind: item.kind, archived: item.archived })
-  }
-  const entryIds = new Set<string>()
-  const entries: Entry[] = []
-  for (const item of data.entries as unknown[]) {
-    if (
-      !isRecord(item) ||
-      !isId(item.id) ||
-      entryIds.has(item.id) ||
-      !isTimestamp(item.createdAt) ||
-      !isTimestamp(item.updatedAt) ||
-      typeof item.date !== 'string' ||
-      typeof item.amountMinor !== 'number' ||
-      typeof item.categoryId !== 'string' ||
-      typeof item.description !== 'string' ||
-      typeof item.note !== 'string' ||
-      (item.kind !== 'income' && item.kind !== 'expense' && item.kind !== 'refund')
-    ) {
-      throw new Error('This backup contains an invalid or duplicate transaction.')
-    }
-    const entry: Entry = {
-      id: item.id,
-      date: item.date,
-      kind: item.kind,
-      amountMinor: item.amountMinor,
-      categoryId: item.categoryId,
-      description: item.description,
-      note: item.note,
-      createdAt: item.createdAt,
-      updatedAt: item.updatedAt,
-    }
-    validateEntry(entry, categories, entry.categoryId)
-    entryIds.add(entry.id)
-    entries.push(entry)
-  }
-  return { version: 1, exportedAt: data.exportedAt, currency: data.currency, categories, entries }
 }

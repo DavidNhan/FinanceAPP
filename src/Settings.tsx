@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Archive, Database, Download, HardDrive, LockKeyhole, Plus, Upload } from 'lucide-react'
-import { calendarDate, maxBackupBytes, parseBackup } from './ledger.ts'
+import { parseBackup } from './backup.ts'
+import { calendarDate, maxBackupBytes } from './ledger.ts'
 import type { Backup, Category, CategoryKind, Ledger } from './ledger.ts'
 import {
   archiveCategory,
@@ -259,6 +260,9 @@ export function Settings({ ledger, run }: { ledger: Ledger; run: RunChange }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const currencyLocked = Boolean(
+    ledger.entries.length || ledger.schedules.length || ledger.limits.length,
+  )
 
   async function attempt(operation: () => Promise<void>) {
     setError('')
@@ -327,11 +331,11 @@ export function Settings({ ledger, run }: { ledger: Ledger; run: RunChange }) {
               <CurrencySelect
                 value={currency}
                 onChange={setCurrencyChoice}
-                disabled={ledger.entries.length > 0 || busy}
+                disabled={currencyLocked || busy}
               />
-              {ledger.entries.length > 0 ? (
+              {currencyLocked ? (
                 <p className="inline-note">
-                  The currency is locked while the ledger contains transactions.
+                  The currency is locked while the ledger contains transactions or budget plans.
                 </p>
               ) : (
                 <button className="button" disabled={busy || currency === ledger.currency}>
@@ -413,7 +417,7 @@ export function Settings({ ledger, run }: { ledger: Ledger; run: RunChange }) {
             <div className="section-heading">
               <div>
                 <h2>Reset ledger</h2>
-                <p>Delete all transactions and categories and return to setup.</p>
+                <p>Delete transactions, categories, planned items, and budget limits.</p>
               </div>
             </div>
             <button
@@ -454,7 +458,7 @@ export function Settings({ ledger, run }: { ledger: Ledger; run: RunChange }) {
           <div className="form-stack">
             <p>
               {ledger.currency
-                ? 'Restoring replaces all existing transactions, categories, and currency settings.'
+                ? 'Restoring replaces all existing transactions, categories, plans, and currency settings.'
                 : 'Review the ledger you are about to restore.'}
             </p>
             <dl className="preview-list">
@@ -469,6 +473,14 @@ export function Settings({ ledger, run }: { ledger: Ledger; run: RunChange }) {
               <div>
                 <dt>Categories</dt>
                 <dd>{preview.backup.categories.length}</dd>
+              </div>
+              <div>
+                <dt>Planned items</dt>
+                <dd>{preview.backup.schedules.length}</dd>
+              </div>
+              <div>
+                <dt>Budget limits</dt>
+                <dd>{preview.backup.limits.length}</dd>
               </div>
               {dateRange && (
                 <div>

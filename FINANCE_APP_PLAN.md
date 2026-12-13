@@ -1,5 +1,7 @@
 # Personal Finance Tracker Plan
 
+This document records the original tracker plan. The current app adds recurring plans, monthly spending limits, and annual budget forecasts. [Current budget planner guide](README.md#plan-a-budget)
+
 Build a single-user web app for recording earnings and spending, reviewing any calendar month or year, and backing up the complete transaction history. Use manual entry and one currency per ledger for the first release. The core workflow is to enter a transaction, see it reflected in the right period, and recover the same history from a backup.
 
 ## Hosting and architecture

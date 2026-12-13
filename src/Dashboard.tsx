@@ -1,23 +1,10 @@
 import { useState } from 'react'
-import {
-  ArrowDownLeft,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
-  CalendarDays,
-  ChevronDown,
-  CircleDollarSign,
-  ReceiptText,
-} from 'lucide-react'
-import {
-  breakdownByCategory,
-  formatMoney,
-  getPeriodRange,
-  shiftPeriod,
-  summarize,
-  yearBreakdown,
-} from './ledger.ts'
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown } from 'lucide-react'
+import { BudgetSummary, BudgetTable, UpcomingItems, YearBudget } from './Budget.tsx'
+import { formatMoney, getPeriodRange, shiftPeriod, summarize, yearBreakdown } from './ledger.ts'
 import type { Entry, Ledger, Period } from './ledger.ts'
+import { buildPlan } from './planning.ts'
+import type { RunChange } from './Transactions.tsx'
 import { EntryTable, Modal, locale } from './ui.tsx'
 
 export interface TransactionFilters {
@@ -46,7 +33,7 @@ function periodTitle(period: Period) {
   return period.month ? `${monthName(period.month)} ${period.year}` : String(period.year)
 }
 
-function PeriodPicker({
+export function PeriodPicker({
   period,
   change,
   current,
@@ -285,26 +272,24 @@ export function Dashboard({
   period,
   current,
   changePeriod,
-  add,
   edit,
   inspect,
+  run,
+  openPlanner,
 }: {
   ledger: Ledger & { currency: string }
   period: Period
   current: Period
   changePeriod: (period: Period) => void
-  add: () => void
   edit: (entry: Entry) => void
   inspect: (filters: TransactionFilters) => void
+  run: RunChange
+  openPlanner: () => void
 }) {
   const { categories, currency, entries } = ledger
   const { start, end } = getPeriodRange(period)
   const periodEntries = entries.filter(({ date }) => date >= start && date < end)
-  const totals = summarize(periodEntries)
-  const categoryTotals = breakdownByCategory(periodEntries, categories).filter(
-    ({ category }) => category.kind === 'spending',
-  )
-  const maxCategory = categoryTotals.reduce((max, { spending }) => (spending > max ? spending : max), 1n)
+  const plan = buildPlan(ledger, period)
   const filterPeriod = (target: Period, category = '') => {
     const range = getPeriodRange(target)
     const lastDate = new Date(`${range.end === '9999-12-32' ? '9999-12-31' : range.end}T00:00:00Z`)
@@ -315,45 +300,20 @@ export function Dashboard({
     <>
       <div className="page-title">
         <div>
-          <h1>Overview</h1>
-          <p>See what came in and what went out.</p>
+          <h1>Budget</h1>
+          <p>Plan what’s coming in and compare it with what you actually spend.</p>
         </div>
       </div>
       <PeriodPicker period={period} current={current} change={changePeriod} />
-      <div className="metrics">
-        <section className="metric balance">
-          <div className="metric-top">
-            <h2>Net cash flow</h2>
-            <span className="metric-icon">
-              <CircleDollarSign size={19} />
-            </span>
-          </div>
-          <strong>{formatMoney(totals.net, currency, locale)}</strong>
-          <p>Income less spending</p>
-        </section>
-        <section className="metric">
-          <div className="metric-top">
-            <h2>Income</h2>
-            <span className="metric-icon income">
-              <ArrowDownLeft size={19} />
-            </span>
-          </div>
-          <strong>{formatMoney(totals.income, currency, locale)}</strong>
-        </section>
-        <section className="metric">
-          <div className="metric-top">
-            <h2>Spending</h2>
-            <span className="metric-icon spending">
-              <ArrowUpRight size={19} />
-            </span>
-          </div>
-          <strong>{formatMoney(totals.spending, currency, locale)}</strong>
-          <p>
-            {formatMoney(totals.expenses, currency, locale)} expenses ·{' '}
-            {formatMoney(totals.refunds, currency, locale)} refunded
-          </p>
-        </section>
-      </div>
+      <BudgetSummary plan={plan} currency={currency} />
+      <BudgetTable
+        ledger={ledger}
+        plan={plan}
+        period={period}
+        run={run}
+        inspect={(category) => filterPeriod(period, category)}
+      />
+      {period.month === null && <YearBudget plan={plan} currency={currency} />}
       <div className="dashboard-panels">
         <CashFlowChart
           values={yearBreakdown(entries, period.year)}
@@ -363,47 +323,7 @@ export function Dashboard({
           inspectMonth={(month) => filterPeriod({ year: period.year, month })}
           viewMonth={(month) => changePeriod({ year: period.year, month })}
         />
-        <section className="surface category-panel" aria-labelledby="spending-heading">
-          <div className="section-heading">
-            <div>
-              <h2 id="spending-heading">Spending by category</h2>
-              <p>{periodTitle(period)}</p>
-            </div>
-          </div>
-          {categoryTotals.length ? (
-            <ul className="category-totals">
-              {categoryTotals.map(({ category, spending }) => (
-                <li key={category.id}>
-                  <button
-                    type="button"
-                    className="category-total"
-                    onClick={() => filterPeriod(period, category.id)}
-                  >
-                    <span>
-                      <b>{category.name}</b>
-                      <span>{formatMoney(spending, currency, locale)}</span>
-                    </span>
-                    <span className="category-track" aria-hidden="true">
-                      <i
-                        style={{
-                          width: `${spending > 0n ? Number((spending * 100n) / maxCategory) : 0}%`,
-                        }}
-                      />
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="empty category-empty">
-              <span className="empty-icon">
-                <ReceiptText size={22} />
-              </span>
-              <strong>No spending in this period</strong>
-              <p>Recorded expenses and refunds will appear here.</p>
-            </div>
-          )}
-        </section>
+        <UpcomingItems plan={plan} currency={currency} openPlanner={openPlanner} />
       </div>
       <section className="surface recent">
         <div className="section-heading">
@@ -431,9 +351,6 @@ export function Dashboard({
         ) : (
           <div className="empty">
             <strong>No transactions in this period</strong>
-            <button type="button" className="button" onClick={add}>
-              Add a transaction
-            </button>
           </div>
         )}
       </section>

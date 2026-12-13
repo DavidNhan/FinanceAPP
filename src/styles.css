@@ -64,6 +64,9 @@ svg { flex: none; }
 .button:hover:not(:disabled), .icon-button:hover:not(:disabled) { background: #edf2eb; }
 .button.primary { border-color: var(--forest); background: var(--forest); color: #fffefa; }
 .button.primary:hover:not(:disabled) { background: #365f49; }
+.action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.income-action { border-color: #a6bfae; background: var(--light-green); color: var(--forest); }
+.topbar > .action-group { justify-content: flex-end; }
 .icon-button { min-width: 38px; padding: 7px; }
 .text-button { min-height: 32px; padding: 4px 0; border: 0; border-radius: 4px; background: transparent; color: var(--forest); }
 .text-button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
@@ -210,6 +213,25 @@ dialog::backdrop { background: #202b26a3; }
 .preview-list div { display: flex; justify-content: space-between; gap: 6px; font-size: .84rem; }
 .preview-list dd { margin: 0; font-weight: 650; text-align: right; }
 
+.plan-panel { padding: 20px; margin-bottom: 18px; }
+.plan-panel > .section-heading { margin-bottom: 12px; }
+.plan-panel > .section-heading .button { flex-shrink: 0; }
+.plan-panel > .field-error { margin-bottom: 10px; }
+.plan-table th, .plan-table td { padding-block: 10px; }
+.plan-table .numeric { white-space: nowrap; }
+.plan-table small, .pending-list small { display: block; margin-top: 3px; font-size: .74rem; color: var(--muted); font-weight: 450; }
+.plan-table td .field-error-text, .field-error-text { color: var(--danger); font-weight: 650; }
+.plan-status { display: inline-flex; align-items: center; gap: 3px; }
+.plan-status.paid { color: var(--forest); }
+.pending-list { padding: 0; margin: 10px 0 4px; list-style: none; }
+.pending-list li { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: .83rem; }
+.pending-list b { display: block; overflow-wrap: anywhere; font-weight: 650; }
+.pending-list li > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.check-field { display: flex; align-items: flex-start; gap: 9px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: #f0f3ec; }
+.check-field input { width: 16px; min-height: 16px; margin: 3px 0 0; accent-color: var(--forest); }
+.check-field small { display: block; margin-top: 3px; color: var(--muted); font-size: .76rem; font-weight: 450; }
+.show-more { margin-top: 10px; }
+
 @media (max-width: 1120px) {
   .app-shell { grid-template-columns: 190px minmax(0, 1fr); }
   .sidebar { padding-inline: 14px; }
@@ -251,6 +273,11 @@ dialog::backdrop { background: #202b26a3; }
   .chart { height: 140px; gap: 1px; }
   .dashboard-panels { gap: 13px; margin-bottom: 13px; }
   .category-grid, .settings-grid { grid-template-columns: 1fr; }
+  .page-title { align-items: flex-start; flex-wrap: wrap; }
+  .plan-panel { padding: 13px; }
+  .plan-panel .section-heading { flex-wrap: wrap; }
+  .plan-table .action-group { min-width: 100px; }
+  .plan-table th[scope=row] { min-width: 98px; }
   .entry-table td:nth-child(2), .entry-table thead th:nth-child(2) { display: none; }
   .entry-date { display: inline; }
   .entry-table .numeric { white-space: normal; }

@@ -1,11 +1,13 @@
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CalendarDays,
   CircleCheck,
   LayoutDashboard,
   List,
   LockKeyhole,
-  Plus,
   Settings2,
   Tag,
   Wallet,
@@ -14,7 +16,8 @@ import {
 import { Dashboard, emptyFilters } from './Dashboard.tsx'
 import type { TransactionFilters } from './Dashboard.tsx'
 import { calendarDate, getPeriodRange } from './ledger.ts'
-import type { Entry, Ledger, Period } from './ledger.ts'
+import type { Entry, Ledger, Period, TransactionKind } from './ledger.ts'
+import { Planner } from './Planner.tsx'
 import { Categories, LedgerSetup, Settings } from './Settings.tsx'
 import { readLedger } from './storage.ts'
 import { TransactionEditor, TransactionList } from './Transactions.tsx'
@@ -23,7 +26,8 @@ import { errorMessage } from './ui.tsx'
 import './styles.css'
 
 const pages = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'overview', label: 'Budget', icon: LayoutDashboard },
+  { id: 'planner', label: 'Planned items', icon: CalendarDays },
   { id: 'transactions', label: 'Transactions', icon: List },
   { id: 'categories', label: 'Categories', icon: Tag },
   { id: 'settings', label: 'Settings', icon: Settings2 },
@@ -41,7 +45,7 @@ function App() {
   const [filters, setFilters] = useState<TransactionFilters>(emptyFilters)
   const current = { year: new Date().getFullYear(), month: new Date().getMonth() + 1 }
   const [period, setPeriod] = useState<Period>(current)
-  const [editor, setEditor] = useState<{ existing: Entry | null } | null>(null)
+  const [editor, setEditor] = useState<{ existing: Entry | null; type: TransactionKind } | null>(null)
   const [notice, setNotice] = useState('')
   const [loadError, setLoadError] = useState('')
   const channel = useRef<BroadcastChannel | null>(null)
@@ -99,8 +103,9 @@ function App() {
 
   const ready = ledger?.currency ? { ...ledger, currency: ledger.currency } : null
   const effectivePage = ready || page === 'settings' ? page : 'overview'
-  const add = () => setEditor({ existing: null })
-  const edit = (existing: Entry) => setEditor({ existing })
+  const add = (type: TransactionKind) => setEditor({ existing: null, type })
+  const edit = (existing: Entry) =>
+    setEditor({ existing, type: existing.kind === 'income' ? 'income' : 'expense' })
   const selectedStart = getPeriodRange(period).start
   const initialDate =
     effectivePage === 'overview' &&
@@ -126,7 +131,7 @@ function App() {
             <Wallet size={22} />
           </span>
           <span>
-            Ledger<small>Personal finance</small>
+            Ledger<small>Personal budget planner</small>
           </span>
         </a>
         <nav aria-label="Main navigation">
@@ -165,10 +170,16 @@ function App() {
             )}
           </span>
           {ready && (
-            <button type="button" className="button primary add-transaction" onClick={add}>
-              <Plus size={18} />
-              Add transaction
-            </button>
+            <div className="action-group">
+              <button type="button" className="button income-action" onClick={() => add('income')}>
+                <ArrowDownLeft size={17} />
+                Add income
+              </button>
+              <button type="button" className="button primary" onClick={() => add('expense')}>
+                <ArrowUpRight size={17} />
+                Add expense
+              </button>
+            </div>
           )}
         </header>
         <main className="main-content" id="main-content" tabIndex={-1}>
@@ -205,8 +216,9 @@ function App() {
               period={period}
               current={current}
               changePeriod={setPeriod}
-              add={add}
               edit={edit}
+              run={run}
+              openPlanner={() => navigate('planner')}
               inspect={(nextFilters) => {
                 setFilters(nextFilters)
                 navigate('transactions')
@@ -214,21 +226,26 @@ function App() {
             />
           )}
           {ready && effectivePage === 'transactions' && (
-            <TransactionList
-              ledger={ready}
-              filters={filters}
-              changeFilters={setFilters}
-              add={add}
-              edit={edit}
-            />
+            <TransactionList ledger={ready} filters={filters} changeFilters={setFilters} edit={edit} />
           )}
           {ready && effectivePage === 'categories' && <Categories ledger={ready} run={run} />}
+          {ready && effectivePage === 'planner' && (
+            <Planner
+              ledger={ready}
+              period={period}
+              current={current}
+              changePeriod={setPeriod}
+              run={run}
+              editEntry={edit}
+            />
+          )}
         </main>
       </div>
       {ready && editor && (
         <TransactionEditor
           ledger={ready}
           existing={editor.existing}
+          type={editor.type}
           initialDate={initialDate}
           run={run}
           close={() => setEditor(null)}
