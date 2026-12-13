@@ -1,0 +1,572 @@
+import { useState } from 'react'
+import { Archive, Database, Download, HardDrive, LockKeyhole, Plus, Upload } from 'lucide-react'
+import { calendarDate, maxBackupBytes, parseBackup } from './ledger.ts'
+import type { Backup, Category, CategoryKind, Ledger } from './ledger.ts'
+import {
+  archiveCategory,
+  exportBackup,
+  resetLedger,
+  restoreBackup,
+  saveCategory,
+  setCurrency,
+} from './storage.ts'
+import type { RunChange } from './Transactions.tsx'
+import { CurrencySelect, errorMessage, locale, Modal } from './ui.tsx'
+
+export function Categories({ ledger, run }: { ledger: Ledger; run: RunChange }) {
+  const [editing, setEditing] = useState<{ category?: Category; revision: number } | null>(null)
+  const [name, setName] = useState('')
+  const [kind, setKind] = useState<CategoryKind>('spending')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  function start(category?: Category) {
+    setEditing({ category, revision: ledger.revision })
+    setName(category?.name ?? '')
+    setKind(category?.kind ?? 'spending')
+    setError('')
+  }
+
+  async function apply(operation: () => Promise<void>, success: string) {
+    setError('')
+    setBusy(true)
+    try {
+      await run(operation, success)
+      setEditing(null)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="page-title">
+        <div>
+          <h1>Categories</h1>
+          <p>Organize the income and spending in your reports.</p>
+        </div>
+        <button type="button" className="button" onClick={() => start()}>
+          <Plus size={17} />
+          New category
+        </button>
+      </div>
+      {!editing && error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="category-grid">
+        {(['spending', 'income'] as const).map((group) => (
+          <section className="surface category-list" key={group}>
+            <div className="section-heading">
+              <h2>{group === 'spending' ? 'Spending categories' : 'Income categories'}</h2>
+            </div>
+            <ul>
+              {ledger.categories
+                .filter((category) => category.kind === group)
+                .map((category) => (
+                  <li key={category.id}>
+                    <span>
+                      {category.name}
+                      {category.archived && <small>Archived</small>}
+                    </span>
+                    <div>
+                      <button
+                        type="button"
+                        className="text-button"
+                        aria-label={`Rename ${category.name}`}
+                        onClick={() => start(category)}
+                        disabled={busy}
+                      >
+                        Rename
+                      </button>
+                      <button
+                        type="button"
+                        className="button"
+                        aria-label={`${category.archived ? 'Reactivate' : 'Archive'} ${category.name}`}
+                        onClick={() =>
+                          void apply(
+                            () => archiveCategory(category.id, !category.archived, ledger.revision),
+                            category.archived ? 'Category reactivated.' : 'Category archived.',
+                          )
+                        }
+                        disabled={busy}
+                      >
+                        <Archive size={15} />
+                        {category.archived ? 'Reactivate' : 'Archive'}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+            </ul>
+            {!ledger.categories.some(({ kind }) => kind === group) && (
+              <div className="empty">
+                <p>No {group} categories yet.</p>
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+      {editing && (
+        <Modal
+          title={editing.category ? 'Rename category' : 'New category'}
+          close={() => {
+            if (!busy) setEditing(null)
+          }}
+        >
+          <form
+            className="form-stack"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void apply(
+                () => saveCategory(name, kind, editing.revision, editing.category?.id),
+                editing.category ? 'Category renamed.' : 'Category added.',
+              )
+            }}
+          >
+            <label>
+              Name
+              <input
+                required
+                maxLength={50}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+            <label>
+              Type
+              <select
+                value={kind}
+                disabled={Boolean(editing.category)}
+                onChange={(event) => setKind(event.target.value as CategoryKind)}
+              >
+                <option value="spending">Spending</option>
+                <option value="income">Income</option>
+              </select>
+            </label>
+            {error && (
+              <p className="field-error" role="alert">
+                {error}
+              </p>
+            )}
+            {editing.revision !== ledger.revision && (
+              <div className="confirmation">
+                <p>The category list changed. Review your name before saving.</p>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setEditing({ ...editing, revision: ledger.revision })}
+                >
+                  Continue with draft
+                </button>
+              </div>
+            )}
+            <div className="form-actions">
+              <button type="button" className="button" disabled={busy} onClick={() => setEditing(null)}>
+                Cancel
+              </button>
+              <button className="button primary" disabled={busy || editing.revision !== ledger.revision}>
+                Save category
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+export function LedgerSetup({
+  revision,
+  run,
+  openBackups,
+}: {
+  revision: number
+  run: RunChange
+  openBackups: () => void
+}) {
+  const [currency, setCurrencyChoice] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function create() {
+    setBusy(true)
+    setError('')
+    try {
+      await run(() => setCurrency(currency, revision), 'Your ledger is ready.')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="page-title">
+        <div>
+          <h1>Set up your ledger</h1>
+          <p>Choose the currency you use for most of your spending and earnings.</p>
+        </div>
+      </div>
+      <section className="surface setup-card">
+        <div className="setup-content">
+          <span className="empty-icon">
+            <Database size={22} />
+          </span>
+          <h2>Create a ledger</h2>
+          <form
+            className="form-stack"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void create()
+            }}
+          >
+            <CurrencySelect value={currency} onChange={setCurrencyChoice} />
+            {error && (
+              <p className="field-error" role="alert">
+                {error}
+              </p>
+            )}
+            <button className="button primary" disabled={busy || !currency}>
+              Create ledger
+            </button>
+          </form>
+          <button type="button" className="text-button" onClick={openBackups}>
+            <Upload size={16} />
+            Restore a backup
+          </button>
+        </div>
+        <div className="setup-aside">
+          <LockKeyhole size={25} />
+          <h2>Stored in this browser</h2>
+          <p>
+            Download a backup to move your ledger to another device or recover it if browser data is
+            cleared.
+          </p>
+        </div>
+      </section>
+    </>
+  )
+}
+
+export function Settings({ ledger, run }: { ledger: Ledger; run: RunChange }) {
+  const [preview, setPreview] = useState<{ backup: Backup; revision: number } | null>(null)
+  const [resetRevision, setResetRevision] = useState<number | null>(null)
+  const [currencyChoice, setCurrencyChoice] = useState<string | null>(null)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function attempt(operation: () => Promise<void>) {
+    setError('')
+    setMessage('')
+    setBusy(true)
+    try {
+      await operation()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function download() {
+    const backup = await exportBackup()
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `finance-backup-${calendarDate()}.json`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+    setMessage('Backup downloaded.')
+  }
+
+  const dateRange = preview?.backup.entries.reduce<{ start: string; end: string } | null>(
+    (range, { date }) => ({
+      start: range && range.start < date ? range.start : date,
+      end: range && range.end > date ? range.end : date,
+    }),
+    null,
+  )
+  const currency = currencyChoice ?? ledger.currency ?? ''
+  const inDialog = Boolean(preview) || resetRevision !== null
+
+  return (
+    <>
+      <div className="page-title">
+        <div>
+          <h1>Settings</h1>
+          <p>Manage your currency, browser storage, and backups.</p>
+        </div>
+      </div>
+      <div className="settings-grid">
+        {ledger.currency && (
+          <section className="surface settings-card">
+            <div className="section-heading">
+              <div>
+                <h2>Ledger currency</h2>
+                <p>Formatting locale · {locale}</p>
+              </div>
+            </div>
+            <form
+              className="form-stack"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void attempt(async () => {
+                  await run(() => setCurrency(currency, ledger.revision), 'Currency updated.')
+                  setCurrencyChoice(null)
+                })
+              }}
+            >
+              <CurrencySelect
+                value={currency}
+                onChange={setCurrencyChoice}
+                disabled={ledger.entries.length > 0 || busy}
+              />
+              {ledger.entries.length > 0 ? (
+                <p className="inline-note">
+                  The currency is locked while the ledger contains transactions.
+                </p>
+              ) : (
+                <button className="button" disabled={busy || currency === ledger.currency}>
+                  Save currency
+                </button>
+              )}
+            </form>
+          </section>
+        )}
+        <section className="surface settings-card">
+          <div className="section-heading">
+            <div>
+              <h2>Backups</h2>
+              <p>Backups contain your full ledger in an unencrypted JSON file.</p>
+            </div>
+          </div>
+          <div className="settings-actions">
+            {ledger.currency && (
+              <button
+                type="button"
+                className="button"
+                disabled={busy}
+                onClick={() => void attempt(download)}
+              >
+                <Download size={17} />
+                Download backup
+              </button>
+            )}
+            <label className="file-label">
+              Choose backup file
+              <input
+                type="file"
+                accept=".json,application/json"
+                disabled={busy}
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (!file) return
+                  void attempt(async () => {
+                    if (file.size > maxBackupBytes) throw new Error('Choose a backup under 128 MB.')
+                    setPreview({ backup: parseBackup(await file.text()), revision: ledger.revision })
+                  })
+                }}
+              />
+            </label>
+          </div>
+        </section>
+        <section className="surface settings-card">
+          <div className="section-heading">
+            <div>
+              <h2>Browser storage</h2>
+              <p>
+                Keep a backup in a protected location in case you clear site data or change browsers.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="button"
+            disabled={busy || !navigator.storage?.persist}
+            onClick={() =>
+              void attempt(async () => {
+                const granted =
+                  (await navigator.storage.persisted()) || (await navigator.storage.persist())
+                setMessage(
+                  granted
+                    ? 'This browser granted persistent storage.'
+                    : 'This browser did not grant persistent storage. Keep regular backups.',
+                )
+              })
+            }
+          >
+            <HardDrive size={17} />
+            Request persistent storage
+          </button>
+        </section>
+        {ledger.currency && (
+          <section className="surface settings-card">
+            <div className="section-heading">
+              <div>
+                <h2>Reset ledger</h2>
+                <p>Delete all transactions and categories and return to setup.</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="button danger-button"
+              disabled={busy}
+              onClick={() => {
+                setError('')
+                setMessage('')
+                setResetRevision(ledger.revision)
+              }}
+            >
+              Reset ledger
+            </button>
+          </section>
+        )}
+      </div>
+      {!inDialog && message && (
+        <p className="status-banner" role="status">
+          {message}
+        </p>
+      )}
+      {!inDialog && error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      {preview && (
+        <Modal
+          title="Restore a backup"
+          close={() => {
+            if (!busy) {
+              setPreview(null)
+              setError('')
+            }
+          }}
+        >
+          <div className="form-stack">
+            <p>
+              {ledger.currency
+                ? 'Restoring replaces all existing transactions, categories, and currency settings.'
+                : 'Review the ledger you are about to restore.'}
+            </p>
+            <dl className="preview-list">
+              <div>
+                <dt>Currency</dt>
+                <dd>{preview.backup.currency}</dd>
+              </div>
+              <div>
+                <dt>Transactions</dt>
+                <dd>{preview.backup.entries.length}</dd>
+              </div>
+              <div>
+                <dt>Categories</dt>
+                <dd>{preview.backup.categories.length}</dd>
+              </div>
+              {dateRange && (
+                <div>
+                  <dt>Date range</dt>
+                  <dd>
+                    {dateRange.start} to {dateRange.end}
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {preview.revision !== ledger.revision && (
+              <p className="field-error" role="alert">
+                The ledger changed. Close this preview and choose the backup again.
+              </p>
+            )}
+            {error && (
+              <p className="field-error" role="alert">
+                {error}
+              </p>
+            )}
+            {message && <p role="status">{message}</p>}
+            <div className="form-actions">
+              {ledger.currency && (
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() => void attempt(download)}
+                >
+                  Back up current ledger
+                </button>
+              )}
+              <button
+                type="button"
+                className="button primary"
+                disabled={busy || preview.revision !== ledger.revision}
+                onClick={() =>
+                  void attempt(async () => {
+                    await run(() => restoreBackup(preview.backup, preview.revision), 'Backup restored.')
+                    setPreview(null)
+                  })
+                }
+              >
+                Restore ledger
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {resetRevision !== null && (
+        <Modal
+          title="Delete all ledger data?"
+          close={() => {
+            if (!busy) {
+              setResetRevision(null)
+              setError('')
+            }
+          }}
+        >
+          <div className="form-stack">
+            <p>Download a backup first if you want to recover these records.</p>
+            {resetRevision !== ledger.revision && (
+              <p className="field-error" role="alert">
+                The ledger changed. Close this confirmation and review it again.
+              </p>
+            )}
+            {error && (
+              <p className="field-error" role="alert">
+                {error}
+              </p>
+            )}
+            {message && <p role="status">{message}</p>}
+            <div className="form-actions">
+              <button
+                type="button"
+                className="button"
+                disabled={busy}
+                onClick={() => void attempt(download)}
+              >
+                Download backup
+              </button>
+              <button
+                type="button"
+                className="button danger-button"
+                disabled={busy || resetRevision !== ledger.revision}
+                onClick={() =>
+                  void attempt(async () => {
+                    await run(() => resetLedger(resetRevision), 'Ledger reset.')
+                    setResetRevision(null)
+                  })
+                }
+              >
+                Delete all data
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}

@@ -1,0 +1,4 @@
+node_modules/
+dist/
+*.local
+finance-backup-*.json
