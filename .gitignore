@@ -1,4 +1,7 @@
 node_modules/
+.npm-cache/
+test-results/
+.site-release/
 dist/
 dist-sync/
 *.local

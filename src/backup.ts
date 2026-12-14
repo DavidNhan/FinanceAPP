@@ -163,6 +163,7 @@ function parsePlan(data: Record<string, unknown>, categories: Category[]) {
       firstDate,
       frequency,
       lastMonth,
+      ...(item.paymentDay !== undefined ? { paymentDay: item.paymentDay as number } : {}),
     }
     if (skippedMonths !== undefined) {
       if (

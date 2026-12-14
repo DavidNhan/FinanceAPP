@@ -245,3 +245,19 @@ test('planned item links survive a backup and manual recording is detected witho
     parseBackup(JSON.stringify({ ...snapshot, entries: [linked, { ...linked, id: history[0].id }] })),
   )
 })
+
+test('monthly payment day changes preserve recorded entries, links, skips, and backup compatibility', () => {
+  const changed = { ...rent, paymentDay: 15, skippedMonths: ['2026-03'] }
+  const linked = { ...entry(9, 'expense', '2026-01-31', rent.amountMinor), occurrenceKey: `${rent.id}:2026-01` }
+  const items = listOccurrences([changed], [linked], { year: 2026, month: null })
+  assert.equal(items[0].entry?.date, '2026-01-31')
+  assert.equal(items[1].date, '2026-02-15')
+  assert.equal(items[2].skipped, true)
+  assert.equal(items[0].key, linked.occurrenceKey)
+  assert.deepEqual(parseBackup(JSON.stringify({ ...backup, schedules: [changed], entries: [linked] })).schedules, [changed])
+  for (const paymentDay of [0, 32, 1.5, '15', null]) {
+    assert.throws(() => parseBackup(JSON.stringify({ ...backup, schedules: [{ ...rent, paymentDay }] })))
+  }
+  assert.equal(listOccurrences([{ ...rent, paymentDay: 31 }], [], { year: 2028, month: 2 })[0].date, '2028-02-29')
+  assert.equal(listOccurrences([{ ...rent, paymentDay: 31 }], [], { year: 2027, month: 2 })[0].date, '2027-02-28')
+})

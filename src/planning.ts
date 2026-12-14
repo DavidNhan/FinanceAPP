@@ -11,6 +11,7 @@ export interface ScheduleInput {
   frequency: Frequency
   firstDate: string
   lastMonth: string | null
+  paymentDay?: number
 }
 
 export interface Schedule extends ScheduleInput {
@@ -58,6 +59,9 @@ export function limitId({ categoryId, month, scope }: LimitInput): string {
 }
 
 export function validateSchedule(input: ScheduleInput, categories: Category[], archivedId?: string) {
+  if (input.paymentDay !== undefined && (input.frequency !== 'monthly' || !Number.isInteger(input.paymentDay) || input.paymentDay < 1 || input.paymentDay > 31)) {
+    throw new Error('Choose a monthly payment day between 1 and 31.')
+  }
   if (input.kind !== 'income' && input.kind !== 'expense') throw new Error('Choose income or expense.')
   if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 100) {
     throw new Error('Use between 1 and 100 characters for the planned item name.')
@@ -108,7 +112,7 @@ function scheduledDate(schedule: Schedule, month: string): string | undefined {
   if (schedule.frequency === 'yearly' && month.slice(5) !== firstMonth.slice(5)) return
   const lastDay = new Date(`${month}-01T00:00:00Z`)
   lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0)
-  const day = Math.min(Number(schedule.firstDate.slice(8)), lastDay.getUTCDate())
+  const day = Math.min(schedule.paymentDay ?? Number(schedule.firstDate.slice(8)), lastDay.getUTCDate())
   return `${month}-${String(day).padStart(2, '0')}`
 }
 

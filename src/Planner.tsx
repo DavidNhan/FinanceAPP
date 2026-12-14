@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useState } from 'react'
 import { CalendarDays, Check, Plus } from 'lucide-react'
 import {
@@ -44,6 +45,7 @@ function ScheduleEditor({
   const [frequency, setFrequency] = useState<Frequency>(schedule?.frequency ?? 'monthly')
   const [starts, setStarts] = useState(schedule?.firstDate ?? firstDate)
   const [lastMonth, setLastMonth] = useState(schedule?.lastMonth ?? '')
+  const [paymentDay, setPaymentDay] = useState(String(schedule?.paymentDay ?? Number((schedule?.firstDate ?? firstDate).slice(8))))
   const [revision, setRevision] = useState(ledger.revision)
   const [currency] = useState(ledger.currency)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -74,7 +76,7 @@ function ScheduleEditor({
 
   return (
     <Modal
-      title={schedule ? 'Edit planned item' : `Plan ${transactionKinds[kind].toLowerCase()}`}
+      title={schedule ? t("Edit planned item") : t(kind === 'income' ? 'Plan income' : 'Plan expense')}
       close={() => {
         if (!busy) close()
       }}
@@ -94,17 +96,16 @@ function ScheduleEditor({
                   frequency,
                   firstDate: starts,
                   lastMonth: frequency === 'once' ? null : lastMonth || null,
+                  ...(frequency === 'monthly' ? { paymentDay: Number(paymentDay) } : {}),
                 },
                 revision,
                 schedule?.id,
               ),
-            schedule ? 'Planned item updated.' : 'Planned item added.',
+            schedule ? t("Planned item updated.") : t("Planned item added."),
           )
         }}
       >
-        <label>
-          Name
-          <input
+        <label>{t("Name")} <input
             required
             maxLength={100}
             value={name}
@@ -112,8 +113,7 @@ function ScheduleEditor({
           />
         </label>
         <div className="form-grid">
-          <label>
-            Amount ({currency})
+          <label>{t("Amount (")}{currency})
             <input
               required
               inputMode="decimal"
@@ -123,55 +123,57 @@ function ScheduleEditor({
               onChange={(event) => setAmount(event.target.value)}
             />
           </label>
-          <label>
-            Category
-            <select
+          <label>{t("Category")} <select
               required
               disabled={Boolean(hasEntries)}
               value={category}
               onChange={(event) => setCategoryId(event.target.value)}
             >
-              <option value="">Choose a category</option>
+              <option value="">{t("Choose a category")}</option>
               {categories.map((item) => (
                 <option value={item.id} key={item.id}>
                   {item.name}
-                  {item.archived ? ' (archived)' : ''}
+                  {item.archived ? t(" (archived)") : ''}
                 </option>
               ))}
             </select>
           </label>
         </div>
         <div className="form-grid">
-          <label>
-            Repeat
-            <select
+          <label>{t("Repeat")} <select
               disabled={Boolean(hasEntries)}
               value={frequency}
               onChange={(event) => setFrequency(event.target.value as Frequency)}
             >
               {Object.entries(frequencies).map(([value, label]) => (
                 <option value={value} key={value}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            First date
-            <input
+          <label>{t("First date")} <input
               type="date"
               required
               min="0001-01-01"
               max="9999-12-31"
               disabled={Boolean(hasEntries)}
               value={starts}
-              onChange={(event) => setStarts(event.target.value)}
+              onChange={(event) => {
+                setStarts(event.target.value)
+                if (event.target.value) setPaymentDay(String(Number(event.target.value.slice(8))))
+              }}
             />
           </label>
         </div>
+        {frequency === 'monthly' && (
+          <label>{t("Monthly payment day")} <input type="number" min="1" max="31" step="1" required value={paymentDay}
+              onChange={(event) => setPaymentDay(event.target.value)} />
+            <span className="inline-note">{t("Changes unrecorded occurrences only. Shorter months use their last day.")}</span>
+          </label>
+        )}
         {frequency !== 'once' && (
-          <label>
-            Final month <span className="optional">(optional)</span>
+          <label>{t("Final month")} <span className="optional">{t("(optional)")}</span>
             <input
               type="month"
               placeholder="YYYY-MM"
@@ -183,13 +185,11 @@ function ScheduleEditor({
           </label>
         )}
         {hasEntries && (
-          <p className="inline-note">
-            To change the terms, set a final month and create a new item for the following month.
-          </p>
+          <p className="inline-note">{t("To change the amount, category, or first date, set a final month and create a new item for the following month.")} </p>
         )}
         {stale && (
           <div className="confirmation">
-            <p>Your ledger changed. Review the draft before saving.</p>
+            <p>{t("Your ledger changed. Review the draft before saving.")}</p>
             <button
               type="button"
               className="button"
@@ -198,9 +198,7 @@ function ScheduleEditor({
                 setConfirmDelete(false)
                 setError('')
               }}
-            >
-              Continue with draft
-            </button>
+            >{t("Continue with draft")} </button>
           </div>
         )}
         {error && (
@@ -209,23 +207,19 @@ function ScheduleEditor({
           </p>
         )}
         {currency !== ledger.currency && (
-          <p className="field-error" role="alert">
-            Reopen the form to use the ledger’s new currency.
-          </p>
+          <p className="field-error" role="alert">{t("Reopen the form to use the ledger’s new currency.")} </p>
         )}
         {confirmDelete && schedule && (
           <div className="confirmation danger">
-            <p>Remove this item from your budget plan?</p>
+            <p>{t("Remove this item from your budget plan?")}</p>
             <button
               type="button"
               className="button danger-button"
               disabled={busy || stale}
               onClick={() =>
-                void finish(() => deleteSchedule(schedule.id, revision), 'Planned item removed.')
+                void finish(() => deleteSchedule(schedule.id, revision), t("Planned item removed."))
               }
-            >
-              Confirm removal
-            </button>
+            >{t("Confirm removal")} </button>
           </div>
         )}
         <div className="form-actions">
@@ -235,16 +229,10 @@ function ScheduleEditor({
               className="text-button delete-action"
               disabled={busy}
               onClick={() => setConfirmDelete(true)}
-            >
-              Remove
-            </button>
+            >{t("Remove")} </button>
           )}
-          <button type="button" className="button" disabled={busy} onClick={close}>
-            Cancel
-          </button>
-          <button className="button primary" disabled={busy || stale || currency !== ledger.currency}>
-            Save planned item
-          </button>
+          <button type="button" className="button" disabled={busy} onClick={close}>{t("Cancel")} </button>
+          <button className="button primary" disabled={busy || stale || currency !== ledger.currency}>{t("Save planned item")} </button>
         </div>
       </form>
     </Modal>
@@ -297,8 +285,8 @@ export function Planner({
       await run(
         () => recordPlanned(period, keys, revision, matchId),
         matchId
-          ? 'Transaction linked.'
-          : `${keys.length} ${keys.length === 1 ? 'transaction' : 'transactions'} recorded.`,
+          ? t("Transaction linked.")
+          : t('{0} transactions recorded.', keys.length),
       )
       setMatch(null)
     } catch (failure) {
@@ -314,7 +302,7 @@ export function Planner({
     try {
       await run(
         () => setOccurrenceSkipped(period, item.key, !item.skipped, ledger.revision),
-        item.skipped ? 'Planned item included again.' : 'Planned item skipped for this month.',
+        item.skipped ? t("Planned item included again.") : t("Planned item skipped for this month."),
       )
     } catch (failure) {
       setError(errorMessage(failure))
@@ -327,8 +315,8 @@ export function Planner({
     <>
       <div className="page-title">
         <div>
-          <h1>Planned items</h1>
-          <p>Set up salary, bills, and occasional costs in advance.</p>
+          <h1>{t("Planned items")}</h1>
+          <p>{t("Set up salary, bills, and occasional costs in advance.")}</p>
         </div>
         <div className="action-group">
           <button
@@ -336,17 +324,13 @@ export function Planner({
             className="button"
             onClick={() => setEditor({ schedule: null, type: 'income' })}
           >
-            <Plus size={16} />
-            Plan income
-          </button>
+            <Plus size={16} />{t("Plan income")} </button>
           <button
             type="button"
             className="button primary"
             onClick={() => setEditor({ schedule: null, type: 'expense' })}
           >
-            <Plus size={16} />
-            Plan expense
-          </button>
+            <Plus size={16} />{t("Plan expense")} </button>
         </div>
       </div>
       <PeriodPicker
@@ -360,8 +344,8 @@ export function Planner({
       <section className="surface plan-panel" aria-labelledby="occurrences-heading">
         <div className="section-heading">
           <div>
-            <h2 id="occurrences-heading">Scheduled for this {period.month ? 'month' : 'year'}</h2>
-            <p>Record due items when the money has actually moved.</p>
+            <h2 id="occurrences-heading">{t(period.month ? 'Scheduled for this month' : 'Scheduled for this year')}</h2>
+            <p>{t("Record due items when the money has actually moved.")}</p>
           </div>
           {canRecord.length > 0 && (
             <button
@@ -374,8 +358,7 @@ export function Planner({
                   ledger.revision,
                 )
               }
-            >
-              Record all due <span>({canRecord.length})</span>
+            >{t("Record all due")} <span>({canRecord.length})</span>
             </button>
           )}
         </div>
@@ -389,20 +372,18 @@ export function Planner({
             <span className="empty-icon">
               <CalendarDays size={22} />
             </span>
-            <strong>No items scheduled for this period</strong>
+            <strong>{t("No items scheduled for this period")}</strong>
           </div>
         ) : (
           <div className="table-scroll">
             <table className="plan-table">
               <thead>
                 <tr>
-                  <th scope="col">Item</th>
-                  <th scope="col">Due</th>
-                  <th scope="col" className="numeric">
-                    Amount
-                  </th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Actions</th>
+                  <th scope="col">{t("Item")}</th>
+                  <th scope="col">{t("Due")}</th>
+                  <th scope="col" className="numeric">{t("Amount")} </th>
+                  <th scope="col">{t("Status")}</th>
+                  <th scope="col">{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -411,28 +392,26 @@ export function Planner({
                     <th scope="row">
                       {item.schedule.name}
                       <small>
-                        {transactionKinds[item.schedule.kind]} ·{' '}
+                        {t(transactionKinds[item.schedule.kind])} ·{' '}
                         {categories.get(item.schedule.categoryId)}
                       </small>
                     </th>
-                    <td>{formatDate(item.date, locale)}</td>
+                    <td>{formatDate(item.entry?.date ?? item.date, locale)}</td>
                     <td className="numeric">
                       {formatMoney(BigInt(item.schedule.amountMinor), ledger.currency, locale)}
                     </td>
                     <td>
                       {item.entry ? (
                         <span className="plan-status paid">
-                          <Check size={14} />
-                          Recorded
-                        </span>
+                          <Check size={14} />{t("Recorded")} </span>
                       ) : item.skipped ? (
-                        'Skipped'
+                        t("Skipped")
                       ) : needsReview ? (
-                        'Possible match'
+                        t("Possible match")
                       ) : item.date <= today ? (
-                        'Due'
+                        t("Due")
                       ) : (
-                        'Upcoming'
+                        t("Upcoming")
                       )}
                     </td>
                     <td>
@@ -442,20 +421,16 @@ export function Planner({
                             type="button"
                             className="text-button"
                             onClick={() => editEntry(item.entry!)}
-                          >
-                            View entry
-                          </button>
+                          >{t("View entry")} </button>
                         )}
                         {!item.entry && !item.skipped && item.date <= today && !needsReview && (
                           <button
                             type="button"
                             className="button"
-                            aria-label={`Record ${item.schedule.name}`}
+                            aria-label={`${t('Record')} ${item.schedule.name}`}
                             disabled={busy}
                             onClick={() => void record([item.key], ledger.revision)}
-                          >
-                            Record
-                          </button>
+                          >{t("Record")} </button>
                         )}
                         {!item.entry && options.length > 0 && (
                           <button
@@ -469,19 +444,17 @@ export function Planner({
                               setError('')
                               setMatch({ occurrence: item, options, revision: ledger.revision })
                             }}
-                          >
-                            Match existing
-                          </button>
+                          >{t("Match existing")} </button>
                         )}
                         {!item.entry && (
                           <button
                             type="button"
                             className="text-button"
                             disabled={busy}
-                            aria-label={`${item.skipped ? 'Undo skip for' : 'Skip'} ${item.schedule.name}`}
+                            aria-label={`${item.skipped ? t("Undo skip for") : t("Skip")} ${item.schedule.name}`}
                             onClick={() => void toggleSkip(item)}
                           >
-                            {item.skipped ? 'Undo skip' : 'Skip'}
+                            {item.skipped ? t("Undo skip") : t("Skip")}
                           </button>
                         )}
                       </div>
@@ -493,28 +466,24 @@ export function Planner({
           </div>
         )}
         {occurrences.length > pageSize && (
-          <button type="button" className="button show-more" onClick={() => setPageSize(pageSize + 24)}>
-            Show more items
-          </button>
+          <button type="button" className="button show-more" onClick={() => setPageSize(pageSize + 24)}>{t("Show more items")} </button>
         )}
       </section>
       <section className="surface plan-panel" aria-labelledby="schedule-heading">
         <div className="section-heading">
-          <h2 id="schedule-heading">Your planned income and expenses</h2>
+          <h2 id="schedule-heading">{t("Your planned income and expenses")}</h2>
         </div>
         {ledger.schedules.length ? (
           <div className="table-scroll">
             <table className="plan-table">
               <thead>
                 <tr>
-                  <th scope="col">Item</th>
-                  <th scope="col">Repeat</th>
-                  <th scope="col">First date</th>
-                  <th scope="col">Final month</th>
-                  <th scope="col" className="numeric">
-                    Amount
-                  </th>
-                  <th scope="col">Actions</th>
+                  <th scope="col">{t("Item")}</th>
+                  <th scope="col">{t("Repeat")}</th>
+                  <th scope="col">{t("First date")}</th>
+                  <th scope="col">{t("Final month")}</th>
+                  <th scope="col" className="numeric">{t("Amount")} </th>
+                  <th scope="col">{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -523,10 +492,10 @@ export function Planner({
                     <th scope="row">
                       {schedule.name}
                       <small>
-                        {transactionKinds[schedule.kind]} · {categories.get(schedule.categoryId)}
+                        {t(transactionKinds[schedule.kind])} · {categories.get(schedule.categoryId)}
                       </small>
                     </th>
-                    <td>{frequencies[schedule.frequency]}</td>
+                    <td>{t(frequencies[schedule.frequency])}{schedule.frequency === 'monthly' && ` · ${schedule.paymentDay ?? Number(schedule.firstDate.slice(8))}`}</td>
                     <td>{formatDate(schedule.firstDate, locale)}</td>
                     <td>{schedule.lastMonth ?? '—'}</td>
                     <td className="numeric">
@@ -536,11 +505,9 @@ export function Planner({
                       <button
                         className="text-button"
                         type="button"
-                        aria-label={`Edit ${schedule.name} plan`}
+                        aria-label={t('Edit {0} plan', schedule.name)}
                         onClick={() => setEditor({ schedule, type: schedule.kind })}
-                      >
-                        Edit
-                      </button>
+                      >{t("Edit")} </button>
                     </td>
                   </tr>
                 ))}
@@ -549,8 +516,8 @@ export function Planner({
           </div>
         ) : (
           <div className="empty">
-            <strong>No planned items yet</strong>
-            <p>Start with your regular pay, rent, or subscriptions.</p>
+            <strong>{t("No planned items yet")}</strong>
+            <p>{t("Start with your regular pay, rent, or subscriptions.")}</p>
           </div>
         )}
       </section>
@@ -566,7 +533,7 @@ export function Planner({
       )}
       {match && (
         <Modal
-          title={`Match ${match.occurrence.schedule.name}`}
+          title={t('Match {0}', match.occurrence.schedule.name)}
           close={() => {
             if (!busy) {
               setMatch(null)
@@ -581,15 +548,13 @@ export function Planner({
               void record([match.occurrence.key], match.revision, selectedMatch)
             }}
           >
-            <p>Link this plan to money you already recorded.</p>
-            <label>
-              Existing transaction
-              <select
+            <p>{t("Link this plan to money you already recorded.")}</p>
+            <label>{t("Existing transaction")} <select
                 required
                 value={selectedMatch}
                 onChange={(event) => setSelectedMatch(event.target.value)}
               >
-                <option value="">Choose transaction</option>
+                <option value="">{t("Choose transaction")}</option>
                 {match.options.map((entry) => (
                   <option key={entry.id} value={entry.id}>
                     {entry.description || formatDate(entry.date, locale)} ·{' '}
@@ -599,9 +564,7 @@ export function Planner({
               </select>
             </label>
             {match.revision !== ledger.revision && (
-              <p className="field-error" role="alert">
-                The ledger changed. Reopen this match to review the current entries.
-              </p>
+              <p className="field-error" role="alert">{t("The ledger changed. Reopen this match to review the current entries.")} </p>
             )}
             {error && (
               <p className="field-error" role="alert">
@@ -609,9 +572,7 @@ export function Planner({
               </p>
             )}
             <div className="form-actions">
-              <button className="button primary" disabled={busy || match.revision !== ledger.revision}>
-                Link transaction
-              </button>
+              <button className="button primary" disabled={busy || match.revision !== ledger.revision}>{t("Link transaction")} </button>
             </div>
           </form>
         </Modal>

@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, CircleDollarSign, Target } from 'lucide-react'
 import { amountForInput, calendarDate, formatDate, formatMoney, parseAmountToMinor } from './ledger.ts'
@@ -84,7 +85,7 @@ function LimitEditor({
 
   return (
     <Modal
-      title="Set spending limit"
+      title={t("Set spending limit")}
       close={() => {
         if (!busy) close()
       }}
@@ -104,31 +105,27 @@ function LimitEditor({
                 },
                 revision,
               ),
-            'Spending limit saved.',
+            t("Spending limit saved."),
           )
         }}
       >
-        <p>The limit includes any scheduled expenses in the category.</p>
-        <label>
-          Category
-          <select
+        <p>{t("The limit includes any scheduled expenses in the category.")}</p>
+        <label>{t("Category")} <select
             required
             value={categoryId}
             onChange={(event) => select(event.target.value, month, scope)}
           >
-            <option value="">Choose a spending category</option>
+            <option value="">{t("Choose a spending category")}</option>
             {categories.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
-                {item.archived ? ' (archived)' : ''}
+                {item.archived ? t(" (archived)") : ''}
               </option>
             ))}
           </select>
         </label>
         <div className="form-grid">
-          <label>
-            Budget month
-            <input
+          <label>{t("Budget month")} <input
               type="month"
               required
               min="0001-01"
@@ -138,24 +135,20 @@ function LimitEditor({
               onChange={(event) => select(categoryId, event.target.value, scope)}
             />
           </label>
-          <label>
-            Applies to
-            <select
+          <label>{t("Applies to")} <select
               value={scope}
               onChange={(event) => select(categoryId, month, event.target.value as LimitInput['scope'])}
             >
-              <option value="monthly">This and following months</option>
-              <option value="one-month">This month only</option>
+              <option value="monthly">{t("This and following months")}</option>
+              <option value="one-month">{t("This month only")}</option>
             </select>
           </label>
         </div>
         {effective && (
-          <p className="inline-note">
-            Current limit for this month · {formatMoney(BigInt(effective.amountMinor), currency, locale)}
+          <p className="inline-note">{t("Current limit for this month ·")} {formatMoney(BigInt(effective.amountMinor), currency, locale)}
           </p>
         )}
-        <label>
-          Limit ({currency})
+        <label>{t("Limit (")}{currency})
           <input
             required
             inputMode="decimal"
@@ -171,7 +164,7 @@ function LimitEditor({
         )}
         {stale && (
           <div className="confirmation">
-            <p>Your ledger changed. Review the draft limit before saving.</p>
+            <p>{t("Your ledger changed. Review the draft limit before saving.")}</p>
             <button
               type="button"
               className="button"
@@ -180,29 +173,23 @@ function LimitEditor({
                 setConfirmRemove(false)
                 setError('')
               }}
-            >
-              Continue with draft
-            </button>
+            >{t("Continue with draft")} </button>
           </div>
         )}
         {currency !== ledger.currency && (
-          <p className="field-error" role="alert">
-            Reopen this form to use the ledger’s new currency.
-          </p>
+          <p className="field-error" role="alert">{t("Reopen this form to use the ledger’s new currency.")} </p>
         )}
         {confirmRemove && budget && (
           <div className="confirmation danger">
-            <p>Remove this limit setting? An earlier monthly limit may apply again.</p>
+            <p>{t("Remove this limit setting? An earlier monthly limit may apply again.")}</p>
             <button
               type="button"
               className="button danger-button"
               disabled={busy || stale}
               onClick={() =>
-                void finish(() => deleteLimit(limitId(budget), revision), 'Spending limit removed.')
+                void finish(() => deleteLimit(limitId(budget), revision), t("Spending limit removed."))
               }
-            >
-              Confirm removal
-            </button>
+            >{t("Confirm removal")} </button>
           </div>
         )}
         <div className="form-actions">
@@ -212,16 +199,10 @@ function LimitEditor({
               className="text-button delete-action"
               disabled={busy}
               onClick={() => setConfirmRemove(true)}
-            >
-              Remove limit
-            </button>
+            >{t("Remove limit")} </button>
           )}
-          <button type="button" className="button" disabled={busy} onClick={close}>
-            Cancel
-          </button>
-          <button className="button primary" disabled={busy || stale || currency !== ledger.currency}>
-            Save limit
-          </button>
+          <button type="button" className="button" disabled={busy} onClick={close}>{t("Cancel")} </button>
+          <button className="button primary" disabled={busy || stale || currency !== ledger.currency}>{t("Save limit")} </button>
         </div>
       </form>
     </Modal>
@@ -235,38 +216,35 @@ export function BudgetSummary({ plan, currency }: { plan: Plan; currency: string
     <div className="metrics">
       <section className="metric balance">
         <div className="metric-top">
-          <h2>Left in plan</h2>
+          <h2>{t("Left in plan")}</h2>
           <span className="metric-icon">
             <CircleDollarSign size={19} />
           </span>
         </div>
         <strong>{money(plannedIncome - plannedSpending)}</strong>
-        <p>
-          Actual net <b>{money(actualIncome - actualSpending)}</b>
+        <p>{t("Actual net")} <b>{money(actualIncome - actualSpending)}</b>
         </p>
       </section>
       <section className="metric">
         <div className="metric-top">
-          <h2>Planned income</h2>
+          <h2>{t("Planned income")}</h2>
           <span className="metric-icon income">
             <ArrowDownLeft size={19} />
           </span>
         </div>
         <strong>{money(plannedIncome)}</strong>
-        <p>
-          Received <b>{money(actualIncome)}</b>
+        <p>{t("Received")} <b>{money(actualIncome)}</b>
         </p>
       </section>
       <section className="metric">
         <div className="metric-top">
-          <h2>Planned spending</h2>
+          <h2>{t("Planned spending")}</h2>
           <span className="metric-icon spending">
             <ArrowUpRight size={19} />
           </span>
         </div>
         <strong>{money(plannedSpending)}</strong>
-        <p>
-          Spent <b>{money(actualSpending)}</b>
+        <p>{t("Spent")} <b>{money(actualSpending)}</b>
         </p>
       </section>
     </div>
@@ -297,37 +275,27 @@ export function BudgetTable({
     <section className="surface plan-panel" aria-labelledby="budget-heading">
       <div className="section-heading">
         <div>
-          <h2 id="budget-heading">Category budgets</h2>
+          <h2 id="budget-heading">{t("Category budgets")}</h2>
           <p>
             {period.month === null
-              ? 'Totals across all 12 months.'
-              : 'See what’s committed, what you’ve spent, and how much remains.'}
+              ? t("Totals across all 12 months.")
+              : t("See what’s committed, what you’ve spent, and how much remains.")}
           </p>
         </div>
         <button type="button" className="button" onClick={() => setLimitEditor('')}>
-          <Target size={17} />
-          Set spending limit
-        </button>
+          <Target size={17} />{t("Set spending limit")} </button>
       </div>
       {plan.categories.length ? (
         <div className="table-scroll">
           <table className="plan-table budget-table">
             <thead>
               <tr>
-                <th scope="col">Category</th>
-                <th scope="col" className="numeric">
-                  Scheduled
-                </th>
-                <th scope="col" className="numeric">
-                  Plan
-                </th>
-                <th scope="col" className="numeric">
-                  Spent
-                </th>
-                <th scope="col" className="numeric">
-                  Remaining
-                </th>
-                <th scope="col">Limit</th>
+                <th scope="col">{t("Category")}</th>
+                <th scope="col" className="numeric">{t("Scheduled")} </th>
+                <th scope="col" className="numeric">{t("Plan")} </th>
+                <th scope="col" className="numeric">{t("Spent")} </th>
+                <th scope="col" className="numeric">{t("Remaining")} </th>
+                <th scope="col">{t("Limit")}</th>
               </tr>
             </thead>
             <tbody>
@@ -352,17 +320,17 @@ export function BudgetTable({
                     <button
                       type="button"
                       className="text-button"
-                      aria-label={`Set spending limit for ${row.category.name}`}
+                      aria-label={t('Set spending limit for {0}', row.category.name)}
                       onClick={() => setLimitEditor(row.category.id)}
                     >
-                      {row.limitMonths ? money(row.limitsTotal) : 'Set limit'}
+                      {row.limitMonths ? money(row.limitsTotal) : t("Set limit")}
                     </button>
                     {period.month === null && row.limitMonths > 0 && row.limitMonths < 12 && (
-                      <small>{row.limitMonths} months capped</small>
+                      <small>{row.limitMonths} {t("months capped")}</small>
                     )}
                     {row.overLimit && (
                       <small className="field-error-text">
-                        {period.month === null ? 'Over limit in at least one month' : 'Over limit'}
+                        {period.month === null ? t("Over limit in at least one month") : t("Over limit")}
                       </small>
                     )}
                   </td>
@@ -373,8 +341,8 @@ export function BudgetTable({
         </div>
       ) : (
         <div className="empty">
-          <strong>No category budgets yet</strong>
-          <p>Set limits for flexible spending such as groceries or dining.</p>
+          <strong>{t("No category budgets yet")}</strong>
+          <p>{t("Set limits for flexible spending such as groceries or dining.")}</p>
         </div>
       )}
       {limitEditor !== null && (
@@ -395,25 +363,17 @@ export function YearBudget({ plan, currency }: { plan: Plan; currency: string })
   return (
     <section className="surface plan-panel" aria-labelledby="year-budget-heading">
       <div className="section-heading">
-        <h2 id="year-budget-heading">Year at a glance</h2>
+        <h2 id="year-budget-heading">{t("Year at a glance")}</h2>
       </div>
       <div className="table-scroll">
         <table className="plan-table">
           <thead>
             <tr>
-              <th scope="col">Month</th>
-              <th scope="col" className="numeric">
-                Planned income
-              </th>
-              <th scope="col" className="numeric">
-                Planned spending
-              </th>
-              <th scope="col" className="numeric">
-                Left in plan
-              </th>
-              <th scope="col" className="numeric">
-                Actual net
-              </th>
+              <th scope="col">{t("Month")}</th>
+              <th scope="col" className="numeric">{t("Planned income")} </th>
+              <th scope="col" className="numeric">{t("Planned spending")} </th>
+              <th scope="col" className="numeric">{t("Left in plan")} </th>
+              <th scope="col" className="numeric">{t("Actual net")} </th>
             </tr>
           </thead>
           <tbody>
@@ -454,8 +414,8 @@ export function UpcomingItems({
     <section className="surface category-panel" aria-labelledby="pending-heading">
       <div className="section-heading">
         <div>
-          <h2 id="pending-heading">Pending planned items</h2>
-          <p>{pending.filter(({ date }) => date <= today).length} due in this period</p>
+          <h2 id="pending-heading">{t("Pending planned items")}</h2>
+          <p>{pending.filter(({ date }) => date <= today).length} {t("due in this period")}</p>
         </div>
       </div>
       {pending.length > 0 ? (
@@ -465,7 +425,7 @@ export function UpcomingItems({
               <span>
                 <b>{schedule.name}</b>
                 <small>
-                  {formatDate(date, locale)} · {schedule.kind === 'income' ? 'Income' : 'Expense'}
+                  {formatDate(date, locale)} · {schedule.kind === 'income' ? t("Income") : t("Expense")}
                 </small>
               </span>
               <span>{formatMoney(BigInt(schedule.amountMinor), currency, locale)}</span>
@@ -474,12 +434,10 @@ export function UpcomingItems({
         </ul>
       ) : (
         <div className="empty">
-          <strong>Nothing to record for this period</strong>
+          <strong>{t("Nothing to record for this period")}</strong>
         </div>
       )}
-      <button type="button" className="text-button" onClick={openPlanner}>
-        View planned items
-      </button>
+      <button type="button" className="text-button" onClick={openPlanner}>{t("View planned items")} </button>
     </section>
   )
 }

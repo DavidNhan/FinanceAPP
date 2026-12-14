@@ -1,6 +1,19 @@
 # Personal Finance Tracker Plan
 
-This document records the original tracker plan. The current app adds recurring plans, monthly spending limits, and annual budget forecasts. [Current budget planner guide](README.md#plan-a-budget)
+This document records the tracker architecture and current implementation. The app includes recurring plans, monthly spending limits, annual forecasts, editable Excel exports, and English/German interfaces. [Current budget planner guide](README.md#plan-a-budget)
+
+## Completed update — 14 December 2026
+
+- [x] **Excel download:** Settings exports a native `.xlsx` locally, with no external export service. One worksheet per year starts at 2027; January is at the top and February through December follow vertically. The planning horizon is selectable (2027–2100). Every year containing recorded entries is also included; pre-2027 history is appended after the main sheets so no recorded history is lost.
+- [x] **Complete monthly detail:** Include recorded income, expenses, refunds, dates, categories, descriptions and notes, plus unrecorded, non-skipped planned occurrences and applicable category spending limits. Recorded plans appear only once in the actual figures. Actual and planned totals stay separate.
+- [x] **Editable formulas:** Monthly Excel tables include spare input rows, calculated net amounts, formula-based actual/planned totals, and a linked annual actual summary. Insert rows inside a monthly table to expand its formulas and totals. Status dropdowns distinguish Actual/Planned (Gebucht/Geplant). The table section determines the month; moving an entry to another month means moving its row to that month's table.
+- [x] **Colour and monthly charts:** Coloured headings, striped tables, blue editable amounts, green calculated totals, readable dates/currency, frozen headings, and 12 native charts per year. Each chart reads formula cells for actual income, spending after refunds and net cash flow, and updates when input amounts change.
+- [x] **Deutsch / English:** Settings offers a persistent language selection for this browser. Navigation, forms, status messages, validation, accessibility labels, dates, currency formatting and Excel labels follow the selection. German uses Swiss German formatting; English retains an English browser locale where available. Changing language reloads the app. Existing category names, descriptions and notes remain user data.
+- [x] **Editable monthly payment dates:** Planned items expose a payment day from 1 to 31, including plans with recorded transactions. Changes apply to unrecorded occurrences; shorter months clamp to month-end. Recorded transaction dates, occurrence keys, and skipped-month choices remain intact. Recorded entries can still be edited individually from Transactions or View entry.
+- [x] **Backward compatibility:** Optional `paymentDay` is validated and preserved by existing version-2 JSON backups and encrypted sync. Older schedules continue to derive the payment day from `firstDate`. The original first date and other contractual fields remain locked once a plan has recorded entries.
+- [x] **Verification:** Unit coverage includes export content, formulas, historical years, translations, currency precision, backup round trips and date boundaries. Browser checks cover downloads, language persistence, translated errors, mobile layout, date changes and preserved records. Native Microsoft Excel checks confirm recalculation after edits, live chart values, inserted table-row formulas and no formula errors.
+
+Excel files are editable reports, not app backups: editing one does not write changes back to the app. JSON remains the complete recovery format. Releases deploy the browser edition through GitHub Pages and the encrypted server edition through the existing private Ledger Site, preserving its access policy and database binding.
 
 Build a single-user web app for recording earnings and spending, reviewing any calendar month or year, and backing up the complete transaction history. Use manual entry and one currency per ledger for the first release. The core workflow is to enter a transaction, see it reflected in the right period, and recover the same history from a backup.
 
@@ -17,7 +30,7 @@ Keep the calculation and validation rules in plain TypeScript modules. Put Index
 | Dashboard | Open on the current month. Switch between months and years, jump to the current period, and browse recorded periods. Show income, spending after refunds, and net cash flow. Show spending by category and, in the year view, a 12-month breakdown. Select a month or category to inspect the underlying entries. |
 | Transactions | Add, edit, or delete an income, expense, or refund. Capture the date, amount, category, and optional description or note. Search text and filter by date, type, and category. Sort newest first with a stable tie-breaker for entries on the same date. Confirm deletion and keep form values available after a failed save. |
 | Categories | Start with editable suggestions such as Salary, Groceries, Housing, and Transport. Rename or archive categories while preserving their history. Use separate income and spending categories, with spending categories available for refunds. |
-| Settings and backups | Choose the ledger currency during setup, display the browser locale used for formatting, download a full backup, and preview a backup before restoring it. Offer a clearly labeled reset with confirmation and a backup option. |
+| Settings and backups | Choose English or Deutsch, select the Excel planning horizon and download an editable yearly workbook. Choose the ledger currency during setup, display the formatting locale, download a full JSON backup, and preview a backup before restoring it. Offer a clearly labeled reset with confirmation and a backup option. |
 
 Use a layout that works on phones and desktops with keyboard navigation, visible focus, labeled controls, and errors attached to their fields. Show the same figures in text or a table whenever a chart is used. Use text and signs alongside color to distinguish positive and negative values. Give an empty period a zero summary and a direct way to add its first entry. Target WCAG 2.2 AA. [W3C WCAG quick reference](https://www.w3.org/WAI/WCAG22/quickref/)
 
@@ -28,6 +41,8 @@ Use a layout that works on phones and desktops with keyboard navigation, visible
 | Transaction | `id` as a generated UUID, `date` as `YYYY-MM-DD`, `kind` as `income`, `expense`, or `refund`, `amountMinor` as a positive safe integer, and `categoryId` as a required reference. Include optional `description` and `note` plus UTC `createdAt` and `updatedAt` timestamps. |
 | Category | `id`, `name`, `kind` as `income` or `spending`, and `archived`. Trim names and reject case-insensitive duplicates within each kind. Keep IDs and kinds stable. Archived categories remain filterable and can stay on existing entries. Show active categories for new assignments. |
 | Settings | An ISO 4217 `currency` chosen before the first entry. Lock the selected currency whenever the ledger contains entries. |
+| Language preference | Browser-local `ledger-language` (`en` or `de`), independent of financial data and currency. |
+| Recurring schedule | Monthly, yearly or one-time schedule with stable ID, first date, optional final month and skipped months. Optional `paymentDay` (integer 1–31) overrides the day for monthly occurrences without rewriting posted transactions. |
 | Storage metadata | Version the IndexedDB schema and track a local ledger revision that changes after each successful write. Index transaction date for period queries. |
 | Backup | A versioned JSON file with an export timestamp, currency settings, categories including archived ones, and every transaction. Keep the backup format version independent of the database schema version. |
 
@@ -93,7 +108,7 @@ In December 2026, record CHF 4,000.00 of income and CHF 1,250.75 of expenses. Re
 
 ## Later features
 
-- Add monthly category budgets, recurring entry templates, and prior-year comparisons once the ledger is reliable.
-- Add bank CSV import with column mapping, a preview, and duplicate review. Add spreadsheet export when needed and handle formula interpretation in text cells. Keep versioned JSON as the recovery format. [OWASP CSV export guidance](https://owasp.org/www-community/attacks/CSV_Injection)
+- Monthly category budgets and recurring plans are implemented. Prior-year comparisons remain a future enhancement.
+- Add bank CSV import with column mapping, a preview, and duplicate review. Native Excel export is implemented; text cells are written as literal strings so descriptions cannot become executable formulas. Keep versioned JSON as the recovery format.
 - Add account balances and explicit transfers together so movements reconcile without inflating income or spending. Add multi-currency reporting when exchange rates, conversions, and rounding rules have been defined.
 - If automatic cross-device sync becomes essential, introduce a separate authenticated backend with per-user authorization, backup and deletion controls, and conflict handling. GitHub Pages can continue serving the frontend.

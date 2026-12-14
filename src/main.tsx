@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -26,13 +27,16 @@ import { errorMessage } from './ui.tsx'
 import { hostedLedger, SignInRequiredError } from './sync.ts'
 import { LedgerLanding, privateLedgerUrl, VaultGate } from './VaultGate.tsx'
 import './styles.css'
+import { language } from './i18n.ts'
+
+document.documentElement.lang = language
 
 const pages = [
-  { id: 'overview', label: 'Budget', icon: LayoutDashboard },
-  { id: 'planner', label: 'Planned items', icon: CalendarDays },
-  { id: 'transactions', label: 'Transactions', icon: List },
-  { id: 'categories', label: 'Categories', icon: Tag },
-  { id: 'settings', label: 'Settings', icon: Settings2 },
+  { id: 'overview', label: t("Budget"), icon: LayoutDashboard },
+  { id: 'planner', label: t("Planned items"), icon: CalendarDays },
+  { id: 'transactions', label: t("Transactions"), icon: List },
+  { id: 'categories', label: t("Categories"), icon: Tag },
+  { id: 'settings', label: t("Settings"), icon: Settings2 },
 ] as const
 
 type Page = (typeof pages)[number]['id']
@@ -136,19 +140,17 @@ function App({ lock }: { lock?: () => void }) {
           event.preventDefault()
           document.getElementById('main-content')?.focus()
         }}
-      >
-        Skip to content
-      </a>
+      >{t("Skip to content")} </a>
       <aside className="sidebar">
         <a className="brand" href="#overview">
           <span className="brand-mark">
             <Wallet size={22} />
           </span>
           <span>
-            Ledger<small>Personal budget planner</small>
+            Ledger<small>{t("Personal budget planner")}</small>
           </span>
         </a>
-        <nav aria-label="Main navigation">
+        <nav aria-label={t("Main navigation")}>
           {pages
             .filter(({ id }) => ready || id === 'overview' || id === 'settings')
             .map(({ id, label, icon: Icon }) => (
@@ -166,13 +168,11 @@ function App({ lock }: { lock?: () => void }) {
         <div className="sidebar-footer">
           <LockKeyhole size={17} />
           <div>
-            <strong>{hostedLedger ? 'Private server sync' : 'Local storage'}</strong>
+            <strong>{hostedLedger ? t("Private server sync") : t("Local storage")}</strong>
             {hostedLedger ? (
-              <button type="button" className="text-button" onClick={lock}>
-                Lock ledger
-              </button>
+              <button type="button" className="text-button" onClick={lock}>{t("Lock ledger")} </button>
             ) : (
-              <span>Data stays in this browser</span>
+              <span>{t("Data stays in this browser")}</span>
             )}
           </div>
         </div>
@@ -183,38 +183,29 @@ function App({ lock }: { lock?: () => void }) {
             {ready ? (
               <>
                 <span className="status-dot" />
-                {ready.currency} ledger
-              </>
+                {ready.currency} {t("ledger")} </>
             ) : (
-              'Personal ledger'
+              t("Personal ledger")
             )}
           </span>
           {ready && (
             <div className="action-group">
               <button type="button" className="button income-action" onClick={() => add('income')}>
-                <ArrowDownLeft size={17} />
-                Add income
-              </button>
+                <ArrowDownLeft size={17} />{t("Add income")} </button>
               <button type="button" className="button primary" onClick={() => add('expense')}>
-                <ArrowUpRight size={17} />
-                Add expense
-              </button>
+                <ArrowUpRight size={17} />{t("Add expense")} </button>
             </div>
           )}
         </header>
         <main className="main-content" id="main-content" tabIndex={-1}>
           {!hostedLedger && (
             <div className="sync-banner">
-              <span>This copy saves to this browser.</span>
-              <a className="text-button" href={privateLedgerUrl}>
-                Open private synced Ledger
-              </a>
+              <span>{t("This copy saves to this browser.")}</span>
+              <a className="text-button" href={privateLedgerUrl}>{t("Open private synced Ledger")} </a>
             </div>
           )}
           {hostedLedger && (
-            <button className="text-button mobile-lock" type="button" onClick={lock}>
-              Lock ledger
-            </button>
+            <button className="text-button mobile-lock" type="button" onClick={lock}>{t("Lock ledger")} </button>
           )}
           {notice && (
             <div className="status-banner" role="status">
@@ -223,7 +214,7 @@ function App({ lock }: { lock?: () => void }) {
               <button
                 type="button"
                 className="icon-button"
-                aria-label="Dismiss message"
+                aria-label={t("Dismiss message")}
                 onClick={() => setNotice('')}
               >
                 <X size={16} />
@@ -233,12 +224,10 @@ function App({ lock }: { lock?: () => void }) {
           {loadError && (
             <div className="status-banner error-banner" role="alert">
               <span>{loadError}</span>
-              <button type="button" className="button" onClick={() => void refresh()}>
-                Retry storage
-              </button>
+              <button type="button" className="button" onClick={() => void refresh()}>{t("Retry storage")} </button>
             </div>
           )}
-          {!ledger && !loadError && <p role="status">Opening your ledger…</p>}
+          {!ledger && !loadError && <p role="status">{t("Opening your ledger…")}</p>}
           {ledger && effectivePage === 'settings' && <Settings ledger={ledger} run={run} />}
           {ledger && !ready && effectivePage !== 'settings' && (
             <LedgerSetup revision={ledger.revision} run={run} openBackups={() => navigate('settings')} />

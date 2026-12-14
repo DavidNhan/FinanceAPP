@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown } from 'lucide-react'
 import { BudgetSummary, BudgetTable, UpcomingItems, YearBudget } from './Budget.tsx'
@@ -48,27 +49,23 @@ export function PeriodPicker({
   const monthly = period.month !== null
   return (
     <div className="period-tools">
-      <div className="segmented" aria-label="Report interval">
+      <div className="segmented" aria-label={t("Report interval")}>
         <button
           type="button"
           aria-pressed={monthly}
           onClick={() => change({ year: period.year, month: period.month ?? current.month })}
-        >
-          Month
-        </button>
+        >{t("Month")} </button>
         <button
           type="button"
           aria-pressed={!monthly}
           onClick={() => change({ year: period.year, month: null })}
-        >
-          Year
-        </button>
+        >{t("Year")} </button>
       </div>
       <div className="period-stepper">
         <button
           type="button"
           className="icon-button"
-          aria-label={`Previous ${monthly ? 'month' : 'year'}`}
+          aria-label={t(monthly ? 'Previous month' : 'Previous year')}
           disabled={period.year === 1 && (period.month === 1 || !monthly)}
           onClick={() => change(shiftPeriod(period, -1))}
         >
@@ -90,7 +87,7 @@ export function PeriodPicker({
         <button
           type="button"
           className="icon-button"
-          aria-label={`Next ${monthly ? 'month' : 'year'}`}
+          aria-label={t(monthly ? 'Next month' : 'Next year')}
           disabled={period.year === 9999 && (period.month === 12 || !monthly)}
           onClick={() => change(shiftPeriod(period, 1))}
         >
@@ -101,11 +98,9 @@ export function PeriodPicker({
         type="button"
         className="text-button current-period"
         onClick={() => change({ year: current.year, month: monthly ? current.month : null })}
-      >
-        Today
-      </button>
+      >{t("Today")} </button>
       {showPicker && (
-        <Modal title="Choose a period" close={() => setShowPicker(false)}>
+        <Modal title={t("Choose a period")} close={() => setShowPicker(false)}>
           <form
             className="form-stack"
             onSubmit={(event) => {
@@ -115,9 +110,7 @@ export function PeriodPicker({
             }}
           >
             {monthly && (
-              <label>
-                Month
-                <select value={month} onChange={(event) => setMonth(Number(event.target.value))}>
+              <label>{t("Month")} <select value={month} onChange={(event) => setMonth(Number(event.target.value))}>
                   {Array.from({ length: 12 }, (_, i) => (
                     <option key={i} value={i + 1}>
                       {monthName(i + 1)}
@@ -126,9 +119,7 @@ export function PeriodPicker({
                 </select>
               </label>
             )}
-            <label>
-              Year
-              <input
+            <label>{t("Year")} <input
                 type="number"
                 min="1"
                 max="9999"
@@ -138,7 +129,7 @@ export function PeriodPicker({
               />
             </label>
             <div className="form-actions">
-              <button className="button primary">Show report</button>
+              <button className="button primary">{t("Show report")}</button>
             </div>
           </form>
         </Modal>
@@ -178,18 +169,14 @@ function CashFlowChart({
     <section className="surface chart-card" aria-labelledby="chart-heading">
       <div className="section-heading chart-heading">
         <div>
-          <h2 id="chart-heading">Cash flow by month</h2>
+          <h2 id="chart-heading">{t("Cash flow by month")}</h2>
           <p>{year}</p>
         </div>
         <div className="legend">
           <span>
-            <i className="income-key" />
-            Income
-          </span>
+            <i className="income-key" />{t("Income")} </span>
           <span>
-            <i className="spending-key" />
-            Spending
-          </span>
+            <i className="spending-key" />{t("Spending")} </span>
         </div>
       </div>
       <div className={`chart ${hasNegative ? 'with-negatives' : ''}`}>
@@ -198,7 +185,7 @@ function CashFlowChart({
             type="button"
             key={index}
             className={`chart-column ${selected === index + 1 ? 'selected' : ''}`}
-            aria-label={`View ${monthName(index + 1)} ${year} report`}
+            aria-label={t('View {0} {1} report', monthName(index + 1), year)}
             onClick={() => viewMonth(index + 1)}
           >
             <span className="bar-area" aria-hidden="true">
@@ -225,21 +212,15 @@ function CashFlowChart({
         open={selected === null ? true : undefined}
         key={selected === null ? 'year' : 'month'}
       >
-        <summary>Monthly breakdown</summary>
+        <summary>{t("Monthly breakdown")}</summary>
         <div className="table-scroll">
           <table>
             <thead>
               <tr>
-                <th scope="col">Month</th>
-                <th scope="col" className="numeric">
-                  Income
-                </th>
-                <th scope="col" className="numeric">
-                  Spending
-                </th>
-                <th scope="col" className="numeric">
-                  Net cash flow
-                </th>
+                <th scope="col">{t("Month")}</th>
+                <th scope="col" className="numeric">{t("Income")} </th>
+                <th scope="col" className="numeric">{t("Spending")} </th>
+                <th scope="col" className="numeric">{t("Net cash flow")} </th>
               </tr>
             </thead>
             <tbody>
@@ -300,8 +281,8 @@ export function Dashboard({
     <>
       <div className="page-title">
         <div>
-          <h1>Budget</h1>
-          <p>Plan what’s coming in and compare it with what you actually spend.</p>
+          <h1>{t("Budget")}</h1>
+          <p>{t("Plan what’s coming in and compare it with what you actually spend.")}</p>
         </div>
       </div>
       <PeriodPicker period={period} current={current} change={changePeriod} />
@@ -328,7 +309,7 @@ export function Dashboard({
       <section className="surface recent">
         <div className="section-heading">
           <div>
-            <h2>Period transactions</h2>
+            <h2>{t("Period transactions")}</h2>
             <p>{periodTitle(period)}</p>
           </div>
           {periodEntries.length > 0 && (
@@ -336,8 +317,7 @@ export function Dashboard({
               type="button"
               className="text-button section-link"
               onClick={() => filterPeriod(period)}
-            >
-              View transactions <ArrowRight size={16} />
+            >{t("View transactions")} <ArrowRight size={16} />
             </button>
           )}
         </div>
@@ -350,7 +330,7 @@ export function Dashboard({
           />
         ) : (
           <div className="empty">
-            <strong>No transactions in this period</strong>
+            <strong>{t("No transactions in this period")}</strong>
           </div>
         )}
       </section>

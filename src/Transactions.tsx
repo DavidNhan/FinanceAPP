@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useState } from 'react'
 import { ReceiptText, Search, Trash2 } from 'lucide-react'
 import {
@@ -54,61 +55,51 @@ export function TransactionList({
     <>
       <div className="page-title">
         <div>
-          <h1>Transactions</h1>
-          <p>Browse and edit the entries in your ledger.</p>
+          <h1>{t("Transactions")}</h1>
+          <p>{t("Browse and edit the entries in your ledger.")}</p>
         </div>
       </div>
-      <section className="surface transaction-panel" aria-label="Transaction ledger">
+      <section className="surface transaction-panel" aria-label={t("Transaction ledger")}>
         <div className="filters">
-          <label className="search-label">
-            Search
-            <span className="search-input">
+          <label className="search-label">{t("Search")} <span className="search-input">
               <Search size={17} />
               <input
                 type="search"
-                placeholder="Description, note, category"
+                placeholder={t("Description, note, category")}
                 value={filters.search}
                 onChange={(event) => update('search', event.target.value)}
               />
             </span>
           </label>
-          <label>
-            Type
-            <select value={filters.kind} onChange={(event) => update('kind', event.target.value)}>
-              <option value="">All types</option>
+          <label>{t("Type")} <select value={filters.kind} onChange={(event) => update('kind', event.target.value)}>
+              <option value="">{t("All types")}</option>
               {Object.entries(transactionKinds).map(([kind, label]) => (
                 <option key={kind} value={kind}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            Category
-            <select
+          <label>{t("Category")} <select
               value={filters.category}
               onChange={(event) => update('category', event.target.value)}
             >
-              <option value="">All categories</option>
+              <option value="">{t("All categories")}</option>
               {ledger.categories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
-                  {category.archived ? ' (archived)' : ''}
+                  {category.archived ? t(" (archived)") : ''}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            From
-            <input
+          <label>{t("From")} <input
               type="date"
               value={filters.start}
               onChange={(event) => update('start', event.target.value)}
             />
           </label>
-          <label>
-            Through
-            <input
+          <label>{t("Through")} <input
               type="date"
               value={filters.end}
               onChange={(event) => update('end', event.target.value)}
@@ -116,9 +107,7 @@ export function TransactionList({
           </label>
         </div>
         {dateError && (
-          <p className="field-error filter-error" role="alert">
-            The end date must be on or after the start date.
-          </p>
+          <p className="field-error filter-error" role="alert">{t("The end date must be on or after the start date.")} </p>
         )}
         <div className="results-line">
           <span>
@@ -132,9 +121,7 @@ export function TransactionList({
               setPage(0)
               changeFilters(emptyFilters)
             }}
-          >
-            Clear filters
-          </button>
+          >{t("Clear filters")} </button>
         </div>
         {visible.length > 0 ? (
           <EntryTable
@@ -148,14 +135,14 @@ export function TransactionList({
             <span className="empty-icon">
               <ReceiptText size={23} />
             </span>
-            <strong>{ledger.entries.length ? 'No matching transactions' : 'No transactions yet'}</strong>
-            {ledger.entries.length > 0 && <p>Change the filters to find other entries.</p>}
+            <strong>{ledger.entries.length ? t("No matching transactions") : t("No transactions yet")}</strong>
+            {ledger.entries.length > 0 && <p>{t("Change the filters to find other entries.")}</p>}
           </div>
         )}
         {matching.length > pageSize && (
           <div className="pagination">
             <span>
-              {currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, matching.length)} of{' '}
+              {currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, matching.length)} {t("of")}{' '}
               {matching.length}
             </span>
             <button
@@ -163,17 +150,13 @@ export function TransactionList({
               type="button"
               disabled={currentPage === 0}
               onClick={() => setPage(currentPage - 1)}
-            >
-              Previous
-            </button>
+            >{t("Previous")} </button>
             <button
               className="button"
               type="button"
               disabled={(currentPage + 1) * pageSize >= matching.length}
               onClick={() => setPage(currentPage + 1)}
-            >
-              Next
-            </button>
+            >{t("Next")} </button>
           </div>
         )}
       </section>
@@ -235,7 +218,7 @@ export function TransactionEditor({
 
   return (
     <Modal
-      title={existing ? 'Edit transaction' : `Add ${transactionKinds[type].toLowerCase()}`}
+      title={existing ? t("Edit transaction") : t(type === 'income' ? 'Add income' : 'Add expense')}
       close={() => {
         if (!busy) close()
       }}
@@ -267,35 +250,31 @@ export function TransactionEditor({
                 { id: existing?.id, repeatMonthly },
               ),
             existing
-              ? 'Transaction updated.'
+              ? t("Transaction updated.")
               : repeatMonthly
-                ? 'Transaction added and monthly plan created.'
-                : 'Transaction added.',
+                ? t("Transaction added and monthly plan created.")
+                : t("Transaction added."),
           )
         }}
       >
         {existing &&
           (existing.occurrenceKey || existing.kind === 'refund' ? (
             <p className="inline-note">
-              {kindNames[kind]}
-              {existing.occurrenceKey && ' · Linked to a planned item'}
+              {t(kindNames[kind])}
+              {existing.occurrenceKey && t(" · Linked to a planned item")}
             </p>
           ) : (
-            <label>
-              Type
-              <select value={kind} onChange={(event) => setKind(event.target.value as TransactionKind)}>
+            <label>{t("Type")} <select value={kind} onChange={(event) => setKind(event.target.value as TransactionKind)}>
                 {Object.entries(transactionKinds).map(([value, label]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {t(label)}
                   </option>
                 ))}
               </select>
             </label>
           ))}
         <div className="form-grid">
-          <label>
-            Date
-            <input
+          <label>{t("Date")} <input
               type="date"
               required
               min="0001-01-01"
@@ -305,8 +284,7 @@ export function TransactionEditor({
             />
           </label>
           <div>
-            <label>
-              Amount ({openingCurrency})
+            <label>{t("Amount (")}{openingCurrency})
               <input
                 type="text"
                 inputMode="decimal"
@@ -329,23 +307,20 @@ export function TransactionEditor({
             )}
           </div>
         </div>
-        <label>
-          Category
-          <select required value={selectedId} onChange={(event) => setCategoryId(event.target.value)}>
-            <option value="">Choose a category</option>
+        <label>{t("Category")} <select required value={selectedId} onChange={(event) => setCategoryId(event.target.value)}>
+            <option value="">{t("Choose a category")}</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
-                {category.archived ? ' (archived)' : ''}
+                {category.archived ? t(" (archived)") : ''}
               </option>
             ))}
           </select>
         </label>
         {categories.length === 0 && (
-          <p className="inline-note">Add or reactivate a matching category from Categories.</p>
+          <p className="inline-note">{t("Add or reactivate a matching category from Categories.")}</p>
         )}
-        <label>
-          Description <span className="optional">(optional)</span>
+        <label>{t("Description")} <span className="optional">{t("(optional)")}</span>
           <input
             type="text"
             maxLength={100}
@@ -353,8 +328,7 @@ export function TransactionEditor({
             onChange={(event) => setDescription(event.target.value)}
           />
         </label>
-        <label>
-          Note <span className="optional">(optional)</span>
+        <label>{t("Note")} <span className="optional">{t("(optional)")}</span>
           <textarea
             maxLength={500}
             rows={2}
@@ -369,8 +343,7 @@ export function TransactionEditor({
               checked={repeatMonthly}
               onChange={(event) => setRepeatMonthly(event.target.checked)}
             />
-            <span>
-              Repeat monthly<small>Record this transaction and add it to future budgets.</small>
+            <span>{t("Repeat monthly")}<small>{t("Record this transaction and add it to future budgets.")}</small>
             </span>
           </label>
         )}
@@ -380,20 +353,18 @@ export function TransactionEditor({
           </p>
         )}
         {currencyChanged && (
-          <p className="field-error" role="alert">
-            The ledger currency changed. Reopen the form to enter amounts in {ledger.currency}.
+          <p className="field-error" role="alert">{t("The ledger currency changed. Reopen the form to enter amounts in")} {ledger.currency}.
           </p>
         )}
         {revision !== ledger.revision && !currencyChanged && (
           <div className="confirmation" role="status">
             <p>
               {existing && !latest
-                ? 'This transaction was removed in another tab.'
-                : 'The ledger changed. Your draft is still here.'}
+                ? t("This transaction was removed in another tab.")
+                : t("The ledger changed. Your draft is still here.")}
             </p>
             {latest && latest.updatedAt !== existing?.updatedAt && (
-              <p>
-                Current saved entry · {latest.description || kindNames[latest.kind]} · {latest.date} ·{' '}
+              <p>{t("Current saved entry ·")} {latest.description || t(kindNames[latest.kind])} · {latest.date} ·{' '}
                 {amountForInput(latest.amountMinor, ledger.currency, locale)} {ledger.currency}
               </p>
             )}
@@ -406,25 +377,21 @@ export function TransactionEditor({
                   setError('')
                   setConfirmDelete(false)
                 }}
-              >
-                Continue with draft
-              </button>
+              >{t("Continue with draft")} </button>
             )}
           </div>
         )}
         {confirmDelete && (
-          <div className="confirmation danger" role="group" aria-label="Confirm transaction deletion">
-            <p>Delete this transaction and remove it from your reports?</p>
+          <div className="confirmation danger" role="group" aria-label={t("Confirm transaction deletion")}>
+            <p>{t("Delete this transaction and remove it from your reports?")}</p>
             <button
               type="button"
               className="button danger-button"
               disabled={busy || revision !== ledger.revision}
               onClick={() =>
-                existing && void finish(() => deleteEntry(existing.id, revision), 'Transaction deleted.')
+                existing && void finish(() => deleteEntry(existing.id, revision), t("Transaction deleted."))
               }
-            >
-              Confirm deletion
-            </button>
+            >{t("Confirm deletion")} </button>
           </div>
         )}
         <div className="form-actions">
@@ -435,18 +402,14 @@ export function TransactionEditor({
               disabled={busy || revision !== ledger.revision || currencyChanged}
               onClick={() => setConfirmDelete(true)}
             >
-              <Trash2 size={16} />
-              Delete
-            </button>
+              <Trash2 size={16} />{t("Delete")} </button>
           )}
-          <button type="button" className="button" onClick={close} disabled={busy}>
-            Cancel
-          </button>
+          <button type="button" className="button" onClick={close} disabled={busy}>{t("Cancel")} </button>
           <button
             className="button primary"
             disabled={busy || currencyChanged || revision !== ledger.revision}
           >
-            {busy ? 'Saving…' : 'Save transaction'}
+            {busy ? t("Saving…") : t("Save transaction")}
           </button>
         </div>
       </form>

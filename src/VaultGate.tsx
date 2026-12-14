@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { LockKeyhole } from 'lucide-react'
@@ -14,17 +15,10 @@ export function LedgerLanding() {
           <LockKeyhole size={23} />
         </span>
         <h1>Ledger</h1>
-        <p>Open your private ledger to save and sync your budget across computers.</p>
-        <a className="button primary" href={privateLedgerUrl}>
-          Open private synced Ledger
-        </a>
-        <p>
-          Have entries from the original version? Open the browser ledger and download a backup from
-          Settings.
-        </p>
-        <a className="text-button" href="?local=1#settings">
-          Open browser ledger to export
-        </a>
+        <p>{t("Open your private ledger to save and sync your budget across computers.")}</p>
+        <a className="button primary" href={privateLedgerUrl}>{t("Open private synced Ledger")} </a>
+        <p>{t("Have entries from the original version? Open the browser ledger and download a backup from Settings.")} </p>
+        <a className="text-button" href="?local=1#settings">{t("Open browser ledger to export")} </a>
       </section>
     </main>
   )
@@ -70,7 +64,7 @@ export function VaultGate({ renderLedger }: { renderLedger: (lock: () => void) =
     if (exists === null || busy) return
     setFailure(null)
     if (!exists && passphrase !== confirmation) {
-      setFailure({ text: 'The passphrases do not match.', signIn: false })
+      setFailure({ text: t("The passphrases do not match."), signIn: false })
       return
     }
     setBusy(true)
@@ -93,8 +87,8 @@ export function VaultGate({ renderLedger }: { renderLedger: (lock: () => void) =
         <span className="brand-mark">
           <LockKeyhole size={23} />
         </span>
-        <h1>Private ledger</h1>
-        {exists === null && !failure && <p role="status">Checking your encrypted ledger…</p>}
+        <h1>{t("Private ledger")}</h1>
+        {exists === null && !failure && <p role="status">{t("Checking your encrypted ledger…")}</p>}
         {exists !== null && !failure?.signIn && (
           <form
             className="form-stack"
@@ -105,12 +99,10 @@ export function VaultGate({ renderLedger }: { renderLedger: (lock: () => void) =
           >
             <p>
               {exists
-                ? 'Enter your ledger passphrase to open your synced budget.'
-                : 'Choose a separate passphrase. Your browser uses it to encrypt the ledger before saving it to the server.'}
+                ? t("Enter your ledger passphrase to open your synced budget.")
+                : t("Choose a separate passphrase. Your browser uses it to encrypt the ledger before saving it to the server.")}
             </p>
-            <label>
-              Ledger passphrase
-              <input
+            <label>{t("Ledger passphrase")} <input
                 required
                 type="password"
                 autoComplete={exists ? 'current-password' : 'new-password'}
@@ -122,9 +114,7 @@ export function VaultGate({ renderLedger }: { renderLedger: (lock: () => void) =
             </label>
             {!exists && (
               <>
-                <label>
-                  Confirm passphrase
-                  <input
+                <label>{t("Confirm passphrase")} <input
                     required
                     type="password"
                     autoComplete="new-password"
@@ -134,14 +124,11 @@ export function VaultGate({ renderLedger }: { renderLedger: (lock: () => void) =
                     onChange={(event) => setConfirmation(event.target.value)}
                   />
                 </label>
-                <p className="inline-note">
-                  Use at least 12 characters and save the passphrase somewhere safe. You’ll need it on
-                  each device, and it can’t be recovered.
-                </p>
+                <p className="inline-note">{t("Use at least 12 characters and save the passphrase somewhere safe. You’ll need it on each device, and it can’t be recovered.")} </p>
               </>
             )}
             <button className="button primary" disabled={busy}>
-              {busy ? 'Connecting…' : exists ? 'Unlock ledger' : 'Create private ledger'}
+              {busy ? t("Connecting…") : exists ? t("Unlock ledger") : t("Create private ledger")}
             </button>
           </form>
         )}
@@ -151,9 +138,7 @@ export function VaultGate({ renderLedger }: { renderLedger: (lock: () => void) =
           </p>
         )}
         {failure?.signIn && (
-          <a className="button primary" href="/signin-with-chatgpt?return_to=%2F" target="_top">
-            Sign in with ChatGPT
-          </a>
+          <a className="button primary" href="/signin-with-chatgpt?return_to=%2F" target="_top">{t("Sign in with ChatGPT")} </a>
         )}
         {failure && !failure.signIn && (
           <button
@@ -164,9 +149,7 @@ export function VaultGate({ renderLedger }: { renderLedger: (lock: () => void) =
               setExists(null)
               setAttempt((current) => current + 1)
             }}
-          >
-            Check the server again
-          </button>
+          >{t("Check the server again")} </button>
         )}
       </section>
     </main>
